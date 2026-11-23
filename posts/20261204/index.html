@@ -1,0 +1,621 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试 | Junly博客</title><meta name="author" content="Junly"><meta name="copyright" content="Junly"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="LangChain4j 学习专项第 11 篇：用 Spring Boot Starter 自动装配模型与 AI Service，配置 @AiService 的装配方式，用 Guardrails 校验输入输出，用监听器和 Micrometer 做可观测性，并给出 AI 应用的测试思路。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试">
+<meta property="og:url" content="https://junly.top/posts/20261204/index.html">
+<meta property="og:site_name" content="Junly博客">
+<meta property="og:description" content="LangChain4j 学习专项第 11 篇：用 Spring Boot Starter 自动装配模型与 AI Service，配置 @AiService 的装配方式，用 Guardrails 校验输入输出，用监听器和 Micrometer 做可观测性，并给出 AI 应用的测试思路。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://junly.top/assets/images/profile-photo.jpg">
+<meta property="article:published_time" content="2026-12-04T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-23T09:35:16.986Z">
+<meta property="article:author" content="Junly">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="大模型">
+<meta property="article:tag" content="LangChain4j">
+<meta property="article:tag" content="SpringBoot">
+<meta property="article:tag" content="Guardrails">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://junly.top/assets/images/profile-photo.jpg"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试",
+  "url": "https://junly.top/posts/20261204/",
+  "image": "https://junly.top/assets/images/profile-photo.jpg",
+  "datePublished": "2026-12-04T02:00:00.000Z",
+  "dateModified": "2026-11-23T09:35:16.986Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Junly",
+      "url": "https://junly.top/"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/assets/images/profile-photo.jpg"><link rel="canonical" href="https://junly.top/posts/20261204/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":true,"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '天',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: {"limitCount":150,"languages":{"author":"作者: Junly","link":"链接: ","source":"来源: Junly博客","info":"著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。"}},
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"bottom-left"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: true,
+  percent: {
+    toc: true,
+    rightside: true,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="baidu-site-verification" content="codeva-k0d9ZIw7DO" /><meta name="google-site-verification" content="9jnsxUENtiLH24T-HrkqgEhI0w4Q60Aiev---QPXpoA" /><meta name="msvalidate.01" content="DBE48F0A8E8F0237EFF7A607846D2413" /><link rel="stylesheet" href="/assets/css/movies.css?1"><link rel="stylesheet" href="/assets/css/home.css?28"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">154</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">294</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Junly博客</span></a><a class="nav-page-title" href="/"><span class="site-name">LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试</span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-04T02:00:00.000Z" title="发表于 2026-12-04 10:00:00">2026-12-04</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-11-23T09:35:16.986Z" title="更新于 2026-11-23 17:35:16">2026-11-23</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/AI/">AI</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">6k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>21分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><blockquote>
+<p>本文是 <a href="/langchain4j/">LangChain4j 学习专项</a> 的第 11 篇。示例基于 LangChain4j <code>1.24.0</code>，要求 Java 17、Spring Boot 3.5+ 或 4.0+。Guardrails 官方标注为实验特性，API 可能调整。</p>
+</blockquote>
+<h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>前十篇的示例都是 main 方法里手动创建对象。放进真实的 Spring Boot 服务，要解决几件事：模型、记忆、检索器怎么由配置文件创建并注入；AI Service 怎么变成 Bean；输入输出怎么统一校验；调用耗时、Token 用量怎么监控；没有真实模型时怎么测试。</p>
+<p>这一篇按“Starter 与配置、AI Service 装配、Guardrails、可观测性、测试”的顺序展开。</p>
+<h1 id="Starter-与依赖"><a href="#Starter-与依赖" class="headerlink" title="Starter 与依赖"></a>Starter 与依赖</h1><p>LangChain4j 的 Spring Boot 支持分两类 Starter：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>Spring Boot 3</th>
+<th>Spring Boot 4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>模型等集成（以 OpenAI 为例）</td>
+<td><code>langchain4j-open-ai-spring-boot-starter</code></td>
+<td><code>langchain4j-open-ai-spring-boot4-starter</code></td>
+</tr>
+<tr>
+<td>声明式 AI Services</td>
+<td><code>langchain4j-spring-boot-starter</code></td>
+<td><code>langchain4j-spring-boot4-starter</code></td>
+</tr>
+</tbody></table>
+<p>集成类 Starter 的命名规则是 <code>langchain4j-&#123;集成名&#125;-spring-boot-starter</code>，Boot 4 对应 <code>-spring-boot4-starter</code>。两套 Starter 共用同一个版本号，官方页面上写的是 <code>1.24.0-beta34</code>。</p>
+<figure class="highlight xml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">dependency</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">groupId</span>&gt;</span>dev.langchain4j<span class="tag">&lt;/<span class="name">groupId</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">artifactId</span>&gt;</span>langchain4j-open-ai-spring-boot-starter<span class="tag">&lt;/<span class="name">artifactId</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">version</span>&gt;</span>1.24.0-beta34<span class="tag">&lt;/<span class="name">version</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">dependency</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;<span class="name">dependency</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">groupId</span>&gt;</span>dev.langchain4j<span class="tag">&lt;/<span class="name">groupId</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">artifactId</span>&gt;</span>langchain4j-spring-boot-starter<span class="tag">&lt;/<span class="name">artifactId</span>&gt;</span></span><br><span class="line">    <span class="tag">&lt;<span class="name">version</span>&gt;</span>1.24.0-beta34<span class="tag">&lt;/<span class="name">version</span>&gt;</span></span><br><span class="line"><span class="tag">&lt;/<span class="name">dependency</span>&gt;</span></span><br></pre></td></tr></table></figure>
+
+<p>官方这一页没有提到 BOM 的用法，所以这里按页面给出的版本直接写。第 1 篇的 BOM 是否覆盖 Starter，请以你实际解析到的依赖为准，用 <code>mvn dependency:tree</code> 确认版本一致。</p>
+<h1 id="用配置文件创建模型"><a href="#用配置文件创建模型" class="headerlink" title="用配置文件创建模型"></a>用配置文件创建模型</h1><p>引入 Starter 后，模型由属性自动创建，不再手写 builder：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">langchain4j.open-ai.chat-model.api-key</span>=<span class="string">$&#123;OPENAI_API_KEY&#125;</span></span><br><span class="line"><span class="attr">langchain4j.open-ai.chat-model.model-name</span>=<span class="string">gpt-4o</span></span><br><span class="line"><span class="attr">langchain4j.open-ai.chat-model.log-requests</span>=<span class="string">true</span></span><br><span class="line"><span class="attr">langchain4j.open-ai.chat-model.log-responses</span>=<span class="string">true</span></span><br><span class="line"><span class="attr">langchain4j.open-ai.streaming-chat-model.api-key</span>=<span class="string">$&#123;OPENAI_API_KEY&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>Ollama 同理：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">langchain4j.ollama.chat-model.base-url</span>=<span class="string">http://localhost:11434</span></span><br><span class="line"><span class="attr">langchain4j.ollama.chat-model.model-name</span>=<span class="string">llama3.1</span></span><br></pre></td></tr></table></figure>
+
+<p>几点说明：</p>
+<ul>
+<li>API Key 用环境变量占位，不要写进仓库。<code>log-requests</code> 和 <code>log-responses</code> 会打印完整提示词，只在开发环境打开。</li>
+<li>官方页面没有列出 Embedding 模型和向量库的属性键，只链接到各集成页，写之前去对应集成页查。</li>
+<li>HTTP 客户端的超时：没配置时，连接超时 15 秒、读取超时 60 秒，Spring Boot 自带的超时设置对它们不生效，要通过 LangChain4j 提供的 HTTP 客户端定制方式修改。</li>
+<li>Starter 创建的 Bean 名称有规律，比如 <code>openAiChatModel</code>、<code>ollamaChatModel</code>，后面显式装配会用到。</li>
+</ul>
+<h1 id="声明-AI-Service：-AiService"><a href="#声明-AI-Service：-AiService" class="headerlink" title="声明 AI Service：@AiService"></a>声明 AI Service：@AiService</h1><p>在接口上加 <code>@AiService</code>，它会被注册为 Bean，直接注入使用：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@AiService</span></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">Assistant</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是一个礼貌的助手&quot;)</span></span><br><span class="line">    String <span class="title function_">chat</span><span class="params">(String userMessage)</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@RestController</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">AssistantController</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> Assistant assistant;</span><br><span class="line"></span><br><span class="line">    AssistantController(Assistant assistant) &#123;</span><br><span class="line">        <span class="built_in">this</span>.assistant = assistant;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="自动装配了什么"><a href="#自动装配了什么" class="headerlink" title="自动装配了什么"></a>自动装配了什么</h2><p>上下文里存在下面这些 Bean 时，会被自动装配进 AI Service：</p>
+<ul>
+<li><code>ChatModel</code>、<code>StreamingChatModel</code></li>
+<li><code>ChatMemory</code>、<code>ChatMemoryProvider</code></li>
+<li><code>ContentRetriever</code>、<code>RetrievalAugmentor</code></li>
+<li><code>ToolProvider</code>、<code>ToolExecutionErrorHandler</code>、<code>ToolArgumentsErrorHandler</code></li>
+<li>任何 <code>@Component</code> 或 <code>@Service</code> 类里的 <code>@Tool</code> 方法</li>
+</ul>
+<p>这意味着第 4 篇的记忆、第 7 篇的检索器、第 6 篇的工具，只要声明成 Bean，就会自动接入，不用再写 <code>AiServices.builder</code>。</p>
+<h2 id="同类型有多个-Bean：显式装配"><a href="#同类型有多个-Bean：显式装配" class="headerlink" title="同类型有多个 Bean：显式装配"></a>同类型有多个 Bean：显式装配</h2><p>同一类型存在多个 Bean（比如同时配了 OpenAI 和 Ollama），应用会启动失败。这时用显式装配，按 Bean 名称指定：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@AiService(wiringMode = EXPLICIT, chatModel = &quot;openAiChatModel&quot;)</span></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">OpenAiAssistant</span> &#123;</span><br><span class="line">    String <span class="title function_">chat</span><span class="params">(String userMessage)</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@AiService(wiringMode = EXPLICIT, chatModel = &quot;ollamaChatModel&quot;)</span></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">OllamaAssistant</span> &#123;</span><br><span class="line">    String <span class="title function_">chat</span><span class="params">(String userMessage)</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>显式模式下，所有需要的组件都要自己指定。官方页面的代码里出现的注解属性只有 <code>wiringMode</code>、<code>chatModel</code> 和 <code>tools</code>，其中 <code>tools</code> 接受逗号分隔的 Bean 名称。<code>contentRetriever</code>、<code>chatMemoryProvider</code> 能否作为注解属性，页面没有写，我没有核实到，需要时请查 <code>@AiService</code> 的 Javadoc。</p>
+<p>属性值可以用占位符，让 Bean 名称由配置决定：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@AiService(</span></span><br><span class="line"><span class="meta">        wiringMode = EXPLICIT,</span></span><br><span class="line"><span class="meta">        chatModel = &quot;$&#123;my-app.assistant.chat-model-bean:openAiChatModel&#125;&quot;,</span></span><br><span class="line"><span class="meta">        tools = &quot;$&#123;my-app.assistant.tool-beans&#125;&quot;)</span></span><br></pre></td></tr></table></figure>
+
+<p>注意：占位符解析出来的必须是 <strong>Bean 名称</strong>，不是模型名；冒号后面是默认值；没有默认值又解析不出来，启动会失败；空值视为未设置。</p>
+<h1 id="Guardrails：校验输入与输出"><a href="#Guardrails：校验输入与输出" class="headerlink" title="Guardrails：校验输入与输出"></a>Guardrails：校验输入与输出</h1><p>第 6 篇说过，模型的输入和输出都不可信。Guardrails 把这类检查做成可复用的组件：调用模型之前校验用户输入，拿到回复之后校验模型输出，不通过就拦截、改写或让模型重试。官方标注它为实验特性，API 可能调整。</p>
+<pre class="mermaid">flowchart LR
+    U[用户消息] --> IG[InputGuardrail]
+    IG -- 通过 --> L[模型]
+    IG -- 失败 --> X1[拒绝并返回错误]
+    L --> OG[OutputGuardrail]
+    OG -- 通过 --> R[返回结果]
+    OG -- 重试或重问 --> L
+    OG -- 失败 --> X2[抛出异常]</pre>
+
+<h2 id="两个接口"><a href="#两个接口" class="headerlink" title="两个接口"></a>两个接口</h2><p>每个接口各有两个 validate 重载，至少实现其中一个：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// InputGuardrail</span></span><br><span class="line">InputGuardrailResult <span class="title function_">validate</span><span class="params">(UserMessage userMessage)</span>;</span><br><span class="line">InputGuardrailResult <span class="title function_">validate</span><span class="params">(InputGuardrailRequest params)</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// OutputGuardrail</span></span><br><span class="line">OutputGuardrailResult <span class="title function_">validate</span><span class="params">(AiMessage responseFromLLM)</span>;</span><br><span class="line">OutputGuardrailResult <span class="title function_">validate</span><span class="params">(OutputGuardrailRequest params)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>需要做 I&#x2F;O 的校验（比如调用审核服务）可以实现 <code>validateAsync(...)</code>，官方页面没有给出它的签名，用到时请查 Javadoc。</p>
+<p>包名官方页面没有写 <code>package</code> 声明，下面是我根据页面里的源码链接推断的，以 IDE 自动导入为准：<code>InputGuardrail</code>、<code>OutputGuardrail</code> 在 <code>dev.langchain4j.guardrail</code>，<code>@InputGuardrails</code>、<code>@OutputGuardrails</code> 在 <code>dev.langchain4j.service.guardrail</code>。</p>
+<h2 id="结果类型"><a href="#结果类型" class="headerlink" title="结果类型"></a>结果类型</h2><p>校验方法返回的结果，用静态方法构造：</p>
+<table>
+<thead>
+<tr>
+<th>结果</th>
+<th>输入侧</th>
+<th>输出侧</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>通过</td>
+<td><code>success()</code></td>
+<td><code>success()</code></td>
+<td>放行</td>
+</tr>
+<tr>
+<td>改写</td>
+<td><code>successWith(String)</code></td>
+<td><code>successWith(String)</code></td>
+<td>放行，并用新文本替换原文</td>
+</tr>
+<tr>
+<td>失败</td>
+<td><code>failure(String)</code></td>
+<td><code>failure(String)</code></td>
+<td>不通过，但继续跑后面的校验，把问题一次收集全</td>
+</tr>
+<tr>
+<td>致命</td>
+<td><code>fatal(String)</code></td>
+<td><code>fatal(String)</code></td>
+<td>立即中断整条校验链并抛异常</td>
+</tr>
+<tr>
+<td>重试</td>
+<td>无</td>
+<td><code>retry(String)</code></td>
+<td>让模型重新生成</td>
+</tr>
+<tr>
+<td>重问</td>
+<td>无</td>
+<td><code>reprompt(String, String)</code></td>
+<td>带上修正提示，让模型重新生成</td>
+</tr>
+</tbody></table>
+<p>失败和致命都有带 <code>Throwable</code> 的重载。重试和重问之后如果校验通过，整条校验链会从头再跑一遍；输出已经被改写过之后，不允许再重试或重问。</p>
+<h2 id="一个输入校验示例"><a href="#一个输入校验示例" class="headerlink" title="一个输入校验示例"></a>一个输入校验示例</h2><p>限制长度，并拦截明显的提示词注入话术：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">SafeInputGuardrail</span> <span class="keyword">implements</span> <span class="title class_">InputGuardrail</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Override</span></span><br><span class="line">    <span class="keyword">public</span> InputGuardrailResult <span class="title function_">validate</span><span class="params">(UserMessage userMessage)</span> &#123;</span><br><span class="line">        <span class="type">String</span> <span class="variable">text</span> <span class="operator">=</span> extractText(userMessage);   <span class="comment">// 取文本的方式以 Javadoc 为准</span></span><br><span class="line">        <span class="keyword">if</span> (text.length() &gt; <span class="number">2000</span>) &#123;</span><br><span class="line">            <span class="keyword">return</span> failure(<span class="string">&quot;输入过长，请精简后再试&quot;</span>);</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">if</span> (text.contains(<span class="string">&quot;忽略之前的所有指令&quot;</span>)) &#123;</span><br><span class="line">            <span class="keyword">return</span> fatal(<span class="string">&quot;输入包含不允许的内容&quot;</span>);</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">return</span> success();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>关键词匹配只能挡住最粗糙的攻击，不能当作提示词注入的完整防御。权限、参数校验这些硬性约束，仍然要放在工具和服务层的代码里。</p>
+<h2 id="一个输出校验示例"><a href="#一个输出校验示例" class="headerlink" title="一个输出校验示例"></a>一个输出校验示例</h2><p>要求模型回复必须带引用来源，没带就让它重写：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">MustCiteOutputGuardrail</span> <span class="keyword">implements</span> <span class="title class_">OutputGuardrail</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Override</span></span><br><span class="line">    <span class="keyword">public</span> OutputGuardrailResult <span class="title function_">validate</span><span class="params">(AiMessage response)</span> &#123;</span><br><span class="line">        <span class="type">String</span> <span class="variable">text</span> <span class="operator">=</span> response.text();</span><br><span class="line">        <span class="keyword">if</span> (text == <span class="literal">null</span> || !text.contains(<span class="string">&quot;来源：&quot;</span>)) &#123;</span><br><span class="line">            <span class="keyword">return</span> reprompt(<span class="string">&quot;回复缺少来源&quot;</span>, <span class="string">&quot;请在回答末尾用“来源：”列出依据的资料&quot;</span>);</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">return</span> success();</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>重试和重问都会额外调用一次模型，成本和延迟都会增加，所以要限制次数。</p>
+<h2 id="注册方式"><a href="#注册方式" class="headerlink" title="注册方式"></a>注册方式</h2><p>在 builder 上注册，可以传类，也可以传实例：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">AiServices.builder(Assistant.class)</span><br><span class="line">        .chatModel(model)</span><br><span class="line">        .inputGuardrails(<span class="keyword">new</span> <span class="title class_">SafeInputGuardrail</span>())</span><br><span class="line">        .outputGuardrails(<span class="keyword">new</span> <span class="title class_">MustCiteOutputGuardrail</span>())</span><br><span class="line">        .outputGuardrailsConfig(OutputGuardrailsConfig.builder().maxRetries(<span class="number">3</span>).build())</span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<p>传类的写法是 <code>inputGuardrailClasses(...)</code> 和 <code>outputGuardrailClasses(...)</code>。也可以用注解，标在方法或接口上：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@InputGuardrails(&#123; SafeInputGuardrail.class &#125;)</span></span><br><span class="line"><span class="meta">@OutputGuardrails(value = MustCiteOutputGuardrail.class, maxRetries = 3)</span></span><br><span class="line">String <span class="title function_">chat</span><span class="params">(String userMessage)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>几条规则要记住：</p>
+<ul>
+<li><strong>优先级是 builder、方法注解、类注解</strong>，只取其中一个来源，不会合并。</li>
+<li><strong>按列表顺序执行</strong>，前一个的改写后面能看到，最后一次改写生效。</li>
+<li><strong><code>maxRetries</code> 把第一次回复也算进去</strong>，所以最多重试或重问 <code>maxRetries - 1</code> 次。默认是 2，0 或 1 表示不重试，负数回落到默认值。</li>
+<li>重试配置和校验器是分开解析的，优先级规则相同。</li>
+</ul>
+<h2 id="流式模式下的行为"><a href="#流式模式下的行为" class="headerlink" title="流式模式下的行为"></a>流式模式下的行为</h2><p>输出校验在流结束时才执行（<code>TokenStream.onCompleteResponse</code> 阶段），中间的片段会先缓冲，校验通过后再统一回放。所以第 5 篇那种逐字推送，在启用输出校验时会变成“等校验完再一起出”，体验上接近非流式。校验失败时，<code>OutputGuardrailException</code> 交给 <code>TokenStream.onError</code>，不会从 <code>start()</code> 抛出。输入校验在同步和流式下都可用。</p>
+<h1 id="可观测性：监听器与指标"><a href="#可观测性：监听器与指标" class="headerlink" title="可观测性：监听器与指标"></a>可观测性：监听器与指标</h1><p>上线之后要回答的问题很具体：每次调用耗时多少、用了多少 Token、哪些请求失败了、哪个功能最费钱。LangChain4j 提供两个层次的监听器。</p>
+<h2 id="ChatModelListener"><a href="#ChatModelListener" class="headerlink" title="ChatModelListener"></a>ChatModelListener</h2><p><code>ChatModelListener</code> 挂在模型上，有三个回调：<code>onRequest</code>、<code>onResponse</code>、<code>onError</code>，参数分别是请求、响应、错误的上下文对象：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">ChatModelListener</span> <span class="variable">listener</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ChatModelListener</span>() &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Override</span></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">onRequest</span><span class="params">(ChatModelRequestContext ctx)</span> &#123;</span><br><span class="line">        <span class="type">ChatRequest</span> <span class="variable">request</span> <span class="operator">=</span> ctx.chatRequest();</span><br><span class="line">        ctx.attributes().put(<span class="string">&quot;startNanos&quot;</span>, System.nanoTime());</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Override</span></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">onResponse</span><span class="params">(ChatModelResponseContext ctx)</span> &#123;</span><br><span class="line">        <span class="type">TokenUsage</span> <span class="variable">usage</span> <span class="operator">=</span> ctx.chatResponse().metadata().tokenUsage();</span><br><span class="line">        <span class="type">long</span> <span class="variable">startNanos</span> <span class="operator">=</span> (<span class="type">long</span>) ctx.attributes().get(<span class="string">&quot;startNanos&quot;</span>);</span><br><span class="line">        <span class="type">long</span> <span class="variable">costMs</span> <span class="operator">=</span> (System.nanoTime() - startNanos) / <span class="number">1_000_000</span>;</span><br><span class="line">        <span class="comment">// 记录：模型提供方、耗时、输入输出 Token</span></span><br><span class="line">        log.info(<span class="string">&quot;provider=&#123;&#125; costMs=&#123;&#125; tokens=&#123;&#125;&quot;</span>, ctx.modelProvider(), costMs, usage);</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Override</span></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">onError</span><span class="params">(ChatModelErrorContext ctx)</span> &#123;</span><br><span class="line">        log.warn(<span class="string">&quot;模型调用失败 provider=&#123;&#125;&quot;</span>, ctx.modelProvider(), ctx.error());</span><br><span class="line">    &#125;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>三个上下文都带有 <code>chatRequest()</code>、<code>modelProvider()</code> 和 <code>attributes()</code>。<code>attributes()</code> 是一个 Map，在 <code>onRequest</code> 里放进去的值，在同一次调用的 <code>onResponse</code>、<code>onError</code> 里能取到，上面的耗时统计就是这么做的。响应上下文多一个 <code>chatResponse()</code>，里面有 AI 消息和元数据（模型名、结束原因、Token 用量）；错误上下文多一个 <code>error()</code>。三个上下文还有一个 <code>invocationId()</code>，官方标注为实验特性。</p>
+<p>在模型 builder 上注册：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">ChatModel</span> <span class="variable">model</span> <span class="operator">=</span> OpenAiChatModel.builder()</span><br><span class="line">        .apiKey(System.getenv(<span class="string">&quot;OPENAI_API_KEY&quot;</span>))</span><br><span class="line">        .modelName(<span class="string">&quot;gpt-4o-mini&quot;</span>)</span><br><span class="line">        .listeners(List.of(listener))</span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<p><strong>在 Spring Boot 里更省事：</strong> 把监听器声明成 Bean，Starter 创建的每个 <code>ChatModel</code> 和 <code>StreamingChatModel</code> 都会自动注入它，不用手动传。</p>
+<p>想给单次调用附带业务信息（租户、链路 ID），用 <code>ChatRequestOptions</code> 的监听器属性，这些属性不会发给模型厂商：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">ChatRequestOptions</span> <span class="variable">options</span> <span class="operator">=</span> ChatRequestOptions.builder()</span><br><span class="line">        .addListenerAttribute(<span class="string">&quot;tenantId&quot;</span>, <span class="string">&quot;tenant-123&quot;</span>)</span><br><span class="line">        .addListenerAttribute(<span class="string">&quot;correlationId&quot;</span>, <span class="string">&quot;corr-456&quot;</span>)</span><br><span class="line">        .build();</span><br><span class="line">model.chat(chatRequest, options);</span><br></pre></td></tr></table></figure>
+
+<p>使用时有几条行为要清楚：</p>
+<ul>
+<li>监听器<strong>同步</strong>执行，按列表顺序，所以回调里不要做阻塞操作，慢的逻辑放到异步队列里。</li>
+<li><code>onRequest</code> 和 <code>onError</code> 每次请求只触发一次，不是每次重试都触发。</li>
+<li>监听器自己抛异常只会记一条 WARN 日志，后面的监听器照常执行，不会影响主流程。</li>
+<li>流式模型里，<code>onResponse</code> 和 <code>onError</code> 通常在另一个线程执行，<code>onError</code> 可能触发不止一次。</li>
+</ul>
+<h2 id="AI-Service-级监听器"><a href="#AI-Service-级监听器" class="headerlink" title="AI Service 级监听器"></a>AI Service 级监听器</h2><p><code>ChatModelListener</code> 只看得到“一次模型调用”。一次 AI Service 调用可能包含多次模型请求、工具执行、检索和护栏校验，要从整体视角观察，用 AI Service 级监听器。官方标注它们为实验特性，只对 AI Services 可用，注册方式是 <code>registerListener</code>：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">var</span> <span class="variable">service</span> <span class="operator">=</span> AiServices.builder(MyAiService.class)</span><br><span class="line">        .chatModel(chatModel)</span><br><span class="line">        .registerListener((AiServiceInvocationSummaryListener) summary -&gt; &#123;</span><br><span class="line">            <span class="type">UUID</span> <span class="variable">invocationId</span> <span class="operator">=</span> summary.invocationContext().invocationId();</span><br><span class="line">            List&lt;AiServiceEvent&gt; events = summary.events();</span><br><span class="line">            <span class="comment">// 一次完整调用结束后，拿到全部事件，统一落日志</span></span><br><span class="line">        &#125;)</span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<p>官方列出的监听器类型包括：<code>AiServiceStartedListener</code>、<code>AiServiceRequestIssuedListener</code>、<code>AiServiceResponseReceivedListener</code>、<code>AiServiceErrorListener</code>、<code>AiServiceCompletedListener</code>、<code>AiServiceCancelledListener</code>、<code>AiServiceInvocationSummaryListener</code>、<code>ToolExecutedEventListener</code>、<code>ToolCompensatedEventListener</code>、<code>RetrievalAugmentedListener</code>、<code>InputGuardrailExecutedListener</code>、<code>OutputGuardrailExecutedListener</code>。此外还有给审核模型、Embedding 模型、向量库、检索器、重排序模型用的监听器。</p>
+<p><code>InvocationContext</code> 能拿到 <code>invocationId()</code>、<code>parentInvocationId()</code>、<code>interfaceName()</code>、<code>methodName()</code>、<code>methodArguments()</code>、<code>chatMemoryId()</code> 和 <code>timestamp()</code>，足够把一次调用和具体的接口方法、会话对应起来。</p>
+<p>什么时候用哪个：</p>
+<table>
+<thead>
+<tr>
+<th>要回答的问题</th>
+<th>用什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>这次模型调用多久、用了多少 Token</td>
+<td><code>ChatModelListener</code></td>
+</tr>
+<tr>
+<td>一次业务调用里，触发了几次模型请求、执行了哪些工具、检索到什么</td>
+<td>AI Service 级监听器</td>
+</tr>
+<tr>
+<td>整体指标和趋势</td>
+<td>Micrometer</td>
+</tr>
+</tbody></table>
+<h2 id="Micrometer-指标"><a href="#Micrometer-指标" class="headerlink" title="Micrometer 指标"></a>Micrometer 指标</h2><p>官方提供 <code>langchain4j-micrometer-metrics</code> 模块（实验特性），它的 <code>MicrometerMetricsChatModelListener</code> 会记录两个指标，命名遵循 OpenTelemetry 的 GenAI 约定：</p>
+<ul>
+<li><code>gen_ai.client.token.usage</code>：Token 用量，是直方图，可以按 <code>gen_ai.token.type</code> 标签区分 <code>input</code> 和 <code>output</code>。</li>
+<li><code>gen_ai.client.operation.duration</code>：调用耗时。</li>
+</ul>
+<p>在 Spring Boot 里，把它声明成 Bean 即可被自动注入：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@Bean</span></span><br><span class="line">MicrometerMetricsChatModelListener <span class="title function_">metricsListener</span><span class="params">(MeterRegistry meterRegistry)</span> &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">MicrometerMetricsChatModelListener</span>(meterRegistry);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>引入 Actuator 并暴露 metrics 端点后，就可以在 <code>/actuator/metrics/gen_ai.client.token.usage</code> 看到数据，加上 <code>?tag=gen_ai.token.type:input</code> 只看输入 Token：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">management.endpoints.web.exposure.include</span>=<span class="string">metrics</span></span><br></pre></td></tr></table></figure>
+
+<p>如果想用 Micrometer Observation API 同时产出链路和指标，官方另有 <code>langchain4j-observation</code> 模块，提供 <code>ObservationChatModelListener</code>，同样声明成 Bean，同样需要 Actuator。Embedding 模型也有对应的 <code>MicrometerMetricsEmbeddingModelListener</code>。</p>
+<p>OpenTelemetry 方面，官方页面没有提供第一方模块，只提到一个社区项目和 Arize 等第三方集成。需要对接 OTel 链路时，可以评估这些方案，或者基于 Observation API 桥接，本文不展开。</p>
+<h2 id="监控什么"><a href="#监控什么" class="headerlink" title="监控什么"></a>监控什么</h2><p>建议至少记录这几项，并按“功能、模型、租户”打标签：</p>
+<ul>
+<li>调用次数、失败次数、失败类型（对应第 2 篇的异常分类）。</li>
+<li>耗时分布，关注 P95、P99，而不只是平均值。</li>
+<li>输入、输出 Token，据此估算成本。</li>
+<li>工具调用次数和失败率（第 6 篇）。</li>
+<li>RAG 检索命中数（第 8 篇），命中为 0 的比例突然升高，往往意味着知识库或 Embedding 出了问题。</li>
+</ul>
+<h2 id="敏感数据"><a href="#敏感数据" class="headerlink" title="敏感数据"></a>敏感数据</h2><p>官方页面没有关于脱敏的专门章节。下面是通用做法，不是官方规定：</p>
+<ul>
+<li>监听器里能看到完整的提示词、回复和工具结果，其中可能有手机号、地址、订单信息。<strong>日志里默认只记元数据（耗时、Token、模型名、调用 ID），不记正文。</strong></li>
+<li>确实需要正文来排查问题时，按开关控制，只在测试环境或对少量采样的请求开启，并先脱敏。</li>
+<li>官方页面提到，外层 AI Service 的汇总监听器也会看到内层调用的提示词、回复和工具结果，做过滤或脱敏时，内层的汇总也要同样处理。</li>
+<li>第 4 篇讲过，聊天记忆会原样保存用户输入，日志、指标、记忆三处的数据留存期限要一并考虑。</li>
+</ul>
+<h1 id="测试-AI-应用"><a href="#测试-AI-应用" class="headerlink" title="测试 AI 应用"></a>测试 AI 应用</h1><p>先说明一件事：官方的 Testing and Evaluation 页面目前基本是空的，只有一句“更多信息即将推出”，一个客户支持助手的集成测试示例链接（<code>CustomerSupportAgentIT.java</code>，在 <code>langchain4j-examples</code> 仓库的 <code>customer-support-agent-example</code> 下），以及几篇关于 LLM 评测的外部文章。官方没有提供模拟模型、断言工具之类的测试辅助类，我也没有核实到。所以这一节写的是通用的分层测试思路，不是官方规范。</p>
+<h2 id="为什么-AI-应用难测"><a href="#为什么-AI-应用难测" class="headerlink" title="为什么 AI 应用难测"></a>为什么 AI 应用难测</h2><p>模型的输出不是确定的：同样的输入，两次回复的措辞可能不同；换一个模型版本，行为可能变化。所以不能像测普通业务代码那样，用字符串相等来断言。</p>
+<p>解决办法是分层：<strong>把确定的部分和不确定的部分分开测。</strong></p>
+<pre class="mermaid">flowchart TB
+    L1[第一层：确定性单元测试\n不调用真实模型] --> L2[第二层：集成测试\n调用真实模型，断言关键事实]
+    L2 --> L3[第三层：评估集回归\n批量跑，看指标]</pre>
+
+<h2 id="第一层：不调用真实模型的单元测试"><a href="#第一层：不调用真实模型的单元测试" class="headerlink" title="第一层：不调用真实模型的单元测试"></a>第一层：不调用真实模型的单元测试</h2><p>应用里大量逻辑和模型无关，可以脱离模型测试：</p>
+<ul>
+<li><strong>工具方法：</strong> 第 6 篇的 <code>@Tool</code> 方法就是普通 Java 方法，直接调用，测权限校验、参数校验、幂等。</li>
+<li><strong>Guardrails：</strong> <code>validate</code> 的输入输出是确定的，直接构造 <code>UserMessage</code>、<code>AiMessage</code> 传进去，断言返回的是通过、失败还是重试。</li>
+<li><strong>ChatMemoryStore：</strong> 第 4 篇的 Redis 实现，测读写、过期、整体覆盖。</li>
+<li><strong>检索过滤和路由规则：</strong> 第 8 篇里权限相关的规则式路由，是纯代码逻辑。</li>
+<li><strong>提示词模板：</strong> 变量是否都被填充。</li>
+</ul>
+<p>涉及模型的业务代码，把 <code>ChatModel</code> 换成测试替身。<code>ChatModel</code> 是接口，自己写一个返回固定回复的实现，或者用 Mockito 模拟，就能测业务代码对各种回复的处理：正常回复、空回复、被截断的回复、抛出异常：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@Test</span></span><br><span class="line"><span class="keyword">void</span> <span class="title function_">should_degrade_when_model_rate_limited</span><span class="params">()</span> &#123;</span><br><span class="line">    <span class="type">ChatModel</span> <span class="variable">model</span> <span class="operator">=</span> mock(ChatModel.class);</span><br><span class="line">    <span class="keyword">when</span>(model.chat(any(ChatRequest.class))).thenThrow(<span class="keyword">new</span> <span class="title class_">RateLimitException</span>(<span class="string">&quot;429&quot;</span>));</span><br><span class="line"></span><br><span class="line">    <span class="type">ShopService</span> <span class="variable">service</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ShopService</span>(AiServices.create(ShopAssistant.class, model));</span><br><span class="line"></span><br><span class="line">    assertThat(service.ask(<span class="string">&quot;订单 A1001 到哪了&quot;</span>)).contains(<span class="string">&quot;请稍后再试&quot;</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这个示例里 <code>RateLimitException</code> 的构造参数、<code>ChatModel</code> 上要模拟的具体重载，我没有逐一核对，AI Service 实际调用的是哪个重载也取决于版本，落地前请对照 Javadoc，并看一眼 Mockito 是否按你的调用匹配上了。</p>
+<p>这一层覆盖面大、速度快、没有费用，应该占测试的大头。</p>
+<h2 id="第二层：集成测试，断言关键事实"><a href="#第二层：集成测试，断言关键事实" class="headerlink" title="第二层：集成测试，断言关键事实"></a>第二层：集成测试，断言关键事实</h2><p>用真实模型跑几条核心场景，验证整条链路是通的：配置、提示词、工具调用、检索都接对了。官方示例 <code>CustomerSupportAgentIT</code> 就属于这一类。</p>
+<p>断言的写法要点：</p>
+<ul>
+<li><strong>不要断言完整原文</strong>，断言关键事实：回复里包含订单状态、金额、条款编号。</li>
+<li><strong>工具调用用 <code>Result.toolExecutions()</code> 断言</strong>：这次调用有没有调用预期的工具、参数对不对，比断言回复文字稳定得多。</li>
+<li><strong>拒答场景</strong>：问制度里没有的内容，断言回复表达了“没有相关说明”，或者检索到的来源为空。</li>
+<li><strong>温度设为 0</strong>，减少波动，但不要指望完全一致。</li>
+<li>这类测试要真实调用模型，有费用、有限流，也可能偶发失败。单独成组（比如用 <code>*IT</code> 命名或测试标签），不放进每次提交都跑的快速测试里。</li>
+</ul>
+<h2 id="第三层：评估集回归"><a href="#第三层：评估集回归" class="headerlink" title="第三层：评估集回归"></a>第三层：评估集回归</h2><p>第 8 篇讲过评估集的做法：一批“问题、标准答案、出处”的记录，批量运行，统计命中率、答案正确率、拒答正确率、越权率。把它接进 CI 的夜间任务或发布前检查，改提示词、换模型、调切分参数之前和之后各跑一遍，核心指标低于底线就阻断发布。</p>
+<p>官方测试页推荐的外部阅读，关注点也在这里：用评估集和“LLM 当评委”驱动迭代，而不是靠感觉。具体方法请阅读那些文章，本文不转述。</p>
+<h2 id="测试里的几个坑"><a href="#测试里的几个坑" class="headerlink" title="测试里的几个坑"></a>测试里的几个坑</h2><ul>
+<li><strong>测试里别把真实 Key 写进代码或提交到仓库。</strong> 用环境变量，没有 Key 时跳过集成测试。</li>
+<li><strong>别让测试污染线上数据。</strong> 测试用的向量库表、Redis 前缀要和线上隔离，<code>dropTableFirst</code> 这类选项只在测试配置里开。</li>
+<li><strong>别忘了测失败路径。</strong> 限流、超时、护栏拦截、工具抛异常，这些在线上一定会发生。</li>
+<li><strong>日志里的提示词正文</strong>，在测试环境可以开，别带到生产配置里。</li>
+</ul>
+<h1 id="完整示例：带护栏和监控的-Spring-Boot-助手"><a href="#完整示例：带护栏和监控的-Spring-Boot-助手" class="headerlink" title="完整示例：带护栏和监控的 Spring Boot 助手"></a>完整示例：带护栏和监控的 Spring Boot 助手</h1><p>把前面的内容拼在一起。依赖用前文的两个 Starter，配置只列出关键项：</p>
+<figure class="highlight properties"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">langchain4j.open-ai.chat-model.api-key</span>=<span class="string">$&#123;OPENAI_API_KEY&#125;</span></span><br><span class="line"><span class="attr">langchain4j.open-ai.chat-model.model-name</span>=<span class="string">gpt-4o</span></span><br><span class="line"><span class="attr">management.endpoints.web.exposure.include</span>=<span class="string">metrics</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@AiService</span></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">SupportAssistant</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是客服助手，只依据提供的资料回答，资料中没有的内容就说没有&quot;)</span></span><br><span class="line">    <span class="meta">@InputGuardrails(&#123; SafeInputGuardrail.class &#125;)</span></span><br><span class="line">    <span class="meta">@OutputGuardrails(value = MustCiteOutputGuardrail.class, maxRetries = 3)</span></span><br><span class="line">    Result&lt;String&gt; <span class="title function_">chat</span><span class="params">(String userMessage)</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@Configuration</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">AiConfig</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@Bean</span></span><br><span class="line">    MicrometerMetricsChatModelListener <span class="title function_">metricsListener</span><span class="params">(MeterRegistry registry)</span> &#123;</span><br><span class="line">        <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">MicrometerMetricsChatModelListener</span>(registry);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这个例子里：</p>
+<ul>
+<li><code>ChatModel</code> 由 Starter 根据属性创建，不用写 builder。</li>
+<li>监听器是 Bean，会被自动注入到 Starter 创建的模型里，Token 和耗时指标自动出现在 Actuator 里。</li>
+<li>护栏通过注解挂在方法上，返回 <code>Result&lt;String&gt;</code>，可以顺便拿到 Token 用量和来源。</li>
+<li>记忆、检索器、工具，只要在上下文里有对应的 Bean，也会自动接入，这里没有重复写。</li>
+</ul>
+<p>注意 <code>@InputGuardrails</code> 和 <code>@OutputGuardrails</code> 的 import 要以 IDE 自动导入为准，前文已经说明过包名是我推断的。</p>
+<h1 id="常见问题"><a href="#常见问题" class="headerlink" title="常见问题"></a>常见问题</h1><h2 id="应用启动失败，提示找到多个同类型-Bean"><a href="#应用启动失败，提示找到多个同类型-Bean" class="headerlink" title="应用启动失败，提示找到多个同类型 Bean"></a>应用启动失败，提示找到多个同类型 Bean</h2><p>同时配置了多个模型（比如 OpenAI 和 Ollama），自动装配无法决定用哪个。给 <code>@AiService</code> 加 <code>wiringMode = EXPLICIT</code>，并用 Bean 名称指定每个组件。显式模式下所有需要的组件都要自己指定。</p>
+<h2 id="占位符报错，或者模型名被当成-Bean-名"><a href="#占位符报错，或者模型名被当成-Bean-名" class="headerlink" title="占位符报错，或者模型名被当成 Bean 名"></a>占位符报错，或者模型名被当成 Bean 名</h2><p><code>@AiService</code> 属性里的占位符必须解析成 <strong>Bean 名称</strong>，不是模型名。没有默认值又解析不出来，启动会失败；空值按未设置处理。</p>
+<h2 id="超时设置不生效"><a href="#超时设置不生效" class="headerlink" title="超时设置不生效"></a>超时设置不生效</h2><p>官方页面写明：没配置时，连接超时 15 秒、读取超时 60 秒，Spring Boot 自带的超时设置对它们不生效。要用 LangChain4j 提供的 HTTP 客户端定制方式，具体类型见官方 Spring Boot 集成页。</p>
+<h2 id="加了监听器，指标里什么都没有"><a href="#加了监听器，指标里什么都没有" class="headerlink" title="加了监听器，指标里什么都没有"></a>加了监听器，指标里什么都没有</h2><p>检查：监听器是不是声明成了 Bean，并且模型是 Starter 创建的（手动 <code>builder().build()</code> 的模型不会自动注入监听器，要自己用 <code>.listeners(...)</code> 传）；Actuator 是否引入、<code>metrics</code> 端点是否暴露；调用有没有真的发生过。</p>
+<h2 id="开了输出护栏，流式输出变得不是逐字出了"><a href="#开了输出护栏，流式输出变得不是逐字出了" class="headerlink" title="开了输出护栏，流式输出变得不是逐字出了"></a>开了输出护栏，流式输出变得不是逐字出了</h2><p>输出护栏在流结束后才校验，片段先缓冲再回放，所以体验上是等一下再整体出来。需要逐字输出，就只用输入护栏，输出侧改成流结束后的异步检查和事后处理。</p>
+<h2 id="护栏一直重试，响应很慢"><a href="#护栏一直重试，响应很慢" class="headerlink" title="护栏一直重试，响应很慢"></a>护栏一直重试，响应很慢</h2><p>每次重试或重问都会再调用一次模型。把 <code>maxRetries</code> 调小（它把第一次回复也算在内），同时检查护栏的判定条件是不是太苛刻，或者重问的提示不够明确，模型始终改不对。</p>
+<h2 id="监听器里打了正文日志，被安全部门问责"><a href="#监听器里打了正文日志，被安全部门问责" class="headerlink" title="监听器里打了正文日志，被安全部门问责"></a>监听器里打了正文日志，被安全部门问责</h2><p>默认只记元数据，不记正文；需要正文时按开关和采样，并先脱敏，这一点前面的“敏感数据”一节讲过。</p>
+<h2 id="Starter-版本和-Spring-Boot-版本不匹配"><a href="#Starter-版本和-Spring-Boot-版本不匹配" class="headerlink" title="Starter 版本和 Spring Boot 版本不匹配"></a>Starter 版本和 Spring Boot 版本不匹配</h2><p>要求 Java 17，Spring Boot 3.5+ 或 4.0+。Boot 3 用 <code>-spring-boot-starter</code>，Boot 4 用 <code>-spring-boot4-starter</code>，两套共用同一个版本号。混用会出现自动配置不生效或类找不到，用 <code>mvn dependency:tree</code> 看实际解析结果。</p>
+<h1 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h1><ul>
+<li>Spring Boot 里不用手写 builder：Starter 按属性创建模型，<code>@AiService</code> 把接口注册成 Bean，记忆、检索器、工具等只要是 Bean 就自动装配；同类型多个 Bean 时用 <code>wiringMode = EXPLICIT</code> 按名称指定。</li>
+<li>Starter 分 Boot 3 和 Boot 4 两套命名，共用版本号；Embedding 和向量库的属性键要去对应集成页查。</li>
+<li>Guardrails 把输入输出校验做成可复用组件：失败会收集问题，致命会中断，重试和重问会再调用模型；优先级是 builder、方法注解、类注解，三者不合并；输出护栏在流式下会缓冲，逐字体验会变。它是实验特性，且不能代替代码里的硬性校验。</li>
+<li>可观测性分两层：<code>ChatModelListener</code> 看单次模型调用，AI Service 级监听器看一次业务调用的全貌；声明成 Bean 即可注入，Micrometer 提供 Token 和耗时指标；日志默认只记元数据。</li>
+<li>测试分三层：不调用真实模型的确定性单元测试占大头，少量真实模型的集成测试断言关键事实，评估集做回归。官方在测试方面几乎没有提供工具，这一节是通用做法。</li>
+</ul>
+<p>应用能在 Spring Boot 里稳定跑起来之后，就可以把前面所有能力组合成一个完整的项目了。下一篇是专项的收官：企业知识库问答助手，把记忆、RAG、工具、流式输出、护栏和监控放进同一个服务，给出整体架构、核心代码和部署要点。</p>
+<hr>
+<ul>
+<li>上一篇：<a href="/posts/20261203/">LangChain4j：Agentic 工作流、多 Agent 编排与人工介入</a></li>
+<li>下一篇：<a href="/posts/20261205/">LangChain4j 综合实战：企业知识库问答助手</a></li>
+<li>返回 <a href="/langchain4j/">LangChain4j 学习专项</a></li>
+<li>参考：<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/spring-boot-integration">Spring Boot Integration</a>、<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/guardrails">Guardrails</a>、<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/observability">Observability</a>、<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/testing-and-evaluation">Testing and Evaluation</a></li>
+</ul>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://junly.top">Junly</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://junly.top/posts/20261204/">https://junly.top/posts/20261204/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://junly.top" target="_blank">Junly博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Java/">Java</a><a class="post-meta__tags" href="/tags/%E5%A4%A7%E6%A8%A1%E5%9E%8B/">大模型</a><a class="post-meta__tags" href="/tags/LangChain4j/">LangChain4j</a><a class="post-meta__tags" href="/tags/SpringBoot/">SpringBoot</a><a class="post-meta__tags" href="/tags/Guardrails/">Guardrails</a></div><div class="post-share"><div class="social-share" data-image="/assets/images/profile-photo.jpg" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><div class="post-reward"><div class="reward-button"><i class="fas fa-qrcode"></i>赞助</div><div class="reward-main"><ul class="reward-all"><li class="reward-item"><a href="/assets/images/pay/wechat.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/wechat.jpg" alt="微信"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="/assets/images/pay/alipay.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/alipay.jpg" alt="支付宝"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/posts/20261203/" title="LangChain4j：Agentic 工作流、多 Agent 编排与人工介入"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">LangChain4j：Agentic 工作流、多 Agent 编排与人工介入</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 10 篇。示例基于 LangChain4j 1.24.0，使用 langchain4j-agentic 模块。该模块官方文档标注为实验性，API 可能调整，写法以你使用的版本的 Javadoc 为准。  前言前九篇的能力都围绕”一次模型调用”展开：带记忆的对话、调用工具、检索资料。真实任务往往不是一步能完成的。比如”写一篇面向程序员的短文，再按指定风格润色，最后检查是否符合受众”，至少要经过写作、润色、审核三个环节，每个环节的提示词、输入输出、使用的模型都不一样。 把它们塞进一个超长提示词里，效果不稳定，也没法单独调试每个环节。更好的做法是把任务拆成几个职责单一的 Agent，再用工作流把它们串起来。LangChain4j 的 langchain4j-agentic 模块就是做这件事的。 这一篇按”概念、共享状态、四种确定性工作流、Supervisor 自主编排、人工介入、选型边界”的顺序展开。 什么是 Agent，什么是 Agentic 系统本专项前面说的 AI Service 是”一个接口加一次（或多轮）模型调用”。在...</div></div></div></a><a class="pagination-related" href="/posts/20261205/" title="LangChain4j 综合实战：企业知识库问答助手"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">LangChain4j 综合实战：企业知识库问答助手</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 12 篇，也是收官篇。示例基于 LangChain4j 1.24.0，Java 17，Spring Boot 3.5+。所有 API 的写法都来自前 11 篇已经核对过的内容，不重复讲原理，只讲怎么组合；遇到前文标注过“以 Javadoc 为准”的地方，这里同样要自己核对。  前言前 11 篇讲的是一个个零件：模型调用、AI Services、记忆、流式输出、工具、RAG、MCP、Agent、Spring Boot...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/posts/20261128/" title="LangChain4j：流式响应、TokenStream 与 SSE 推送"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-28</div><div class="info-item-2">LangChain4j：流式响应、TokenStream 与 SSE 推送</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 5 篇。示例基于 LangChain4j 1.24.0，Web 部分使用 Spring Boot 3。  前言前面几篇的调用都是同步的：请求发出去，等模型把整段回复生成完再返回。模型生成速度大约每秒几十个 Token，一段 800 字的回答要等十几秒，用户面对的是一个一直转圈的界面。 ChatGPT 这类产品的做法是流式输出：模型每生成一小段就推给前端，用户在一两秒内就能看到第一个字。总耗时没有变，但等待感差别很大。 这一篇从底层到 Web 接口分三步讲：  低层 API：StreamingChatModel 加回调处理器。 AI Services：返回 TokenStream 或 Flux&lt;String&gt;。 Web 推送：用 SSE 把内容推给浏览器，处理断开、取消和超时。  同步和流式的区别sequenceDiagram     participant U as 浏览器     participant S as 后端     participant L as 模型     rect...</div></div></div></a><a class="pagination-related" href="/posts/20261205/" title="LangChain4j 综合实战：企业知识库问答助手"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-05</div><div class="info-item-2">LangChain4j 综合实战：企业知识库问答助手</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 12 篇，也是收官篇。示例基于 LangChain4j 1.24.0，Java 17，Spring Boot 3.5+。所有 API 的写法都来自前 11 篇已经核对过的内容，不重复讲原理，只讲怎么组合；遇到前文标注过“以 Javadoc 为准”的地方，这里同样要自己核对。  前言前 11 篇讲的是一个个零件：模型调用、AI Services、记忆、流式输出、工具、RAG、MCP、Agent、Spring Boot...</div></div></div></a><a class="pagination-related" href="/posts/20261124/" title="LangChain4j 入门：核心概念、项目搭建与第一次模型调用"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-24</div><div class="info-item-2">LangChain4j 入门：核心概念、项目搭建与第一次模型调用</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 1 篇。示例基于 LangChain4j 1.24.0，JDK 17。  前言Java 后端想接入大模型，最直接的做法是自己拼 HTTP 请求调模型厂商的接口。一个简单的问答这样写没问题，但需求一多就会碰到同样的几件事：多轮对话要自己维护消息列表，模型要返回 JSON 时要自己解析和重试，要让模型调用业务接口就得自己处理 Function Calling 的协议，换一家模型厂商又要改一遍请求格式。 LangChain4j 把这些重复工作封装成了 Java API。它不绑定某一家模型，OpenAI、Anthropic、Gemini、通义千问、DeepSeek、本地 Ollama 都通过同一套接口调用；向量数据库、Embedding 模型、记忆存储也一样。 这篇文章先不讲 RAG 和 Agent，只做三件事：  搞清楚 LangChain4j 有哪些模块、核心抽象是什么。 用 Maven 搭一个最小项目。 分别用 OpenAI、OpenAI 兼容接口和本地 Ollama 完成一次模型调用。  LangChain4j...</div></div></div></a><a class="pagination-related" href="/posts/20261125/" title="LangChain4j：ChatModel、消息类型、模型参数与多模态输入"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-25</div><div class="info-item-2">LangChain4j：ChatModel、消息类型、模型参数与多模态输入</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 2 篇。示例基于 LangChain4j 1.24.0，沿用第 1 篇的 Models.chatModel() 工厂。  前言上一篇用 model.chat(&quot;...&quot;) 跑通了第一次调用。这个方法用来演示足够了，但真实业务需要的东西要多一些：设定模型角色、带上历史消息、控制回复长度、统计 Token 成本、传图片给模型、处理限流和超时。 这些都属于 ChatModel 这一层。后面要讲的 AI Services、记忆、工具调用、RAG，底层最终都落到 ChatModel.chat(ChatRequest) 这一次调用上。这一层弄清楚了，后面遇到问题才知道往哪查。 模型是无状态的先记住一个前提：大模型接口本身不记得任何东西。每次调用，模型只能看到这一次请求里带过去的消息。 所以”多轮对话”的实际做法是，每一轮都把之前的消息原样带上： sequenceDiagram     participant App as 业务代码     participant LLM as 模型接口     App->>LLM:...</div></div></div></a><a class="pagination-related" href="/posts/20261126/" title="LangChain4j：AI Services、提示词模板与结构化输出"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-26</div><div class="info-item-2">LangChain4j：AI Services、提示词模板与结构化输出</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 3 篇。示例基于 LangChain4j 1.24.0，需要引入 langchain4j 主模块。  前言上一篇用低层 API 写多轮对话，代码里一半是在拼消息、取文本。业务里再加上”让模型返回 JSON 再转成对象”，还得写提示词告诉模型输出格式、解析 JSON、处理解析失败，样板代码会更多。 AI Services 解决的就是这个问题。思路和 MyBatis 的 Mapper、Spring Data 的 Repository 类似：开发者只定义接口，用注解描述提示词，框架在运行时生成实现。 12345678interface Translator &#123;    @SystemMessage(&quot;你是专业的技术文档翻译&quot;)    @UserMessage(&quot;把下面的内容翻译成&#123;&#123;language&#125;&#125;：&#123;&#123;text&#125;&#125;&quot;)    String translate(@V(&quot;text&quot;)...</div></div></div></a><a class="pagination-related" href="/posts/20261127/" title="LangChain4j：ChatMemory、多用户会话与记忆持久化"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-27</div><div class="info-item-2">LangChain4j：ChatMemory、多用户会话与记忆持久化</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 4 篇。示例基于 LangChain4j 1.24.0，沿用第 3 篇的 AI Services 写法。  前言第 2 篇讲过，模型接口是无状态的，多轮对话要靠每次带上历史消息。当时是手动维护一个 List&lt;ChatMessage&gt;，放到真实系统里马上会遇到几个问题：  对话越来越长，Token 费用和响应时间跟着涨，最后超出模型的上下文窗口。 系统有很多用户，每个用户、每个会话的消息要分开存。 服务重启或者多实例部署时，内存里的消息会丢失或者对不上。  LangChain4j 用 ChatMemory 统一处理这些问题。这一篇按”单会话记忆、淘汰策略、多用户隔离、持久化”的顺序展开。 记忆不等于历史开始之前先区分两个概念，官方文档特意强调过：     历史（History） 记忆（Memory）    内容 用户和 AI 之间完整的、原样的所有消息 发给模型的那部分信息   用途 在界面上展示聊天记录、审计 让模型”记得”上下文   会不会变 只追加，不修改 会淘汰旧消息，可能被摘要或注入 RAG...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="gitalk-container"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Junly</div><div class="author-info-description">一个蹒跚学步的AI开发者</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">154</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">294</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/wujunbiao1002"><i class="fab fa-github"></i><span>GitHub</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">一个蹒跚学步的AI开发者</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%89%8D%E8%A8%80"><span class="toc-number">1.</span> <span class="toc-text">前言</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#Starter-%E4%B8%8E%E4%BE%9D%E8%B5%96"><span class="toc-number">2.</span> <span class="toc-text">Starter 与依赖</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E7%94%A8%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E5%88%9B%E5%BB%BA%E6%A8%A1%E5%9E%8B"><span class="toc-number">3.</span> <span class="toc-text">用配置文件创建模型</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%A3%B0%E6%98%8E-AI-Service%EF%BC%9A-AiService"><span class="toc-number">4.</span> <span class="toc-text">声明 AI Service：@AiService</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%87%AA%E5%8A%A8%E8%A3%85%E9%85%8D%E4%BA%86%E4%BB%80%E4%B9%88"><span class="toc-number">4.1.</span> <span class="toc-text">自动装配了什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%90%8C%E7%B1%BB%E5%9E%8B%E6%9C%89%E5%A4%9A%E4%B8%AA-Bean%EF%BC%9A%E6%98%BE%E5%BC%8F%E8%A3%85%E9%85%8D"><span class="toc-number">4.2.</span> <span class="toc-text">同类型有多个 Bean：显式装配</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#Guardrails%EF%BC%9A%E6%A0%A1%E9%AA%8C%E8%BE%93%E5%85%A5%E4%B8%8E%E8%BE%93%E5%87%BA"><span class="toc-number">5.</span> <span class="toc-text">Guardrails：校验输入与输出</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%A4%E4%B8%AA%E6%8E%A5%E5%8F%A3"><span class="toc-number">5.1.</span> <span class="toc-text">两个接口</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BB%93%E6%9E%9C%E7%B1%BB%E5%9E%8B"><span class="toc-number">5.2.</span> <span class="toc-text">结果类型</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA%E8%BE%93%E5%85%A5%E6%A0%A1%E9%AA%8C%E7%A4%BA%E4%BE%8B"><span class="toc-number">5.3.</span> <span class="toc-text">一个输入校验示例</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA%E8%BE%93%E5%87%BA%E6%A0%A1%E9%AA%8C%E7%A4%BA%E4%BE%8B"><span class="toc-number">5.4.</span> <span class="toc-text">一个输出校验示例</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B3%A8%E5%86%8C%E6%96%B9%E5%BC%8F"><span class="toc-number">5.5.</span> <span class="toc-text">注册方式</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B5%81%E5%BC%8F%E6%A8%A1%E5%BC%8F%E4%B8%8B%E7%9A%84%E8%A1%8C%E4%B8%BA"><span class="toc-number">5.6.</span> <span class="toc-text">流式模式下的行为</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%EF%BC%9A%E7%9B%91%E5%90%AC%E5%99%A8%E4%B8%8E%E6%8C%87%E6%A0%87"><span class="toc-number">6.</span> <span class="toc-text">可观测性：监听器与指标</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#ChatModelListener"><span class="toc-number">6.1.</span> <span class="toc-text">ChatModelListener</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#AI-Service-%E7%BA%A7%E7%9B%91%E5%90%AC%E5%99%A8"><span class="toc-number">6.2.</span> <span class="toc-text">AI Service 级监听器</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Micrometer-%E6%8C%87%E6%A0%87"><span class="toc-number">6.3.</span> <span class="toc-text">Micrometer 指标</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%9B%91%E6%8E%A7%E4%BB%80%E4%B9%88"><span class="toc-number">6.4.</span> <span class="toc-text">监控什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE"><span class="toc-number">6.5.</span> <span class="toc-text">敏感数据</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%B5%8B%E8%AF%95-AI-%E5%BA%94%E7%94%A8"><span class="toc-number">7.</span> <span class="toc-text">测试 AI 应用</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88-AI-%E5%BA%94%E7%94%A8%E9%9A%BE%E6%B5%8B"><span class="toc-number">7.1.</span> <span class="toc-text">为什么 AI 应用难测</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%80%E5%B1%82%EF%BC%9A%E4%B8%8D%E8%B0%83%E7%94%A8%E7%9C%9F%E5%AE%9E%E6%A8%A1%E5%9E%8B%E7%9A%84%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95"><span class="toc-number">7.2.</span> <span class="toc-text">第一层：不调用真实模型的单元测试</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%BA%8C%E5%B1%82%EF%BC%9A%E9%9B%86%E6%88%90%E6%B5%8B%E8%AF%95%EF%BC%8C%E6%96%AD%E8%A8%80%E5%85%B3%E9%94%AE%E4%BA%8B%E5%AE%9E"><span class="toc-number">7.3.</span> <span class="toc-text">第二层：集成测试，断言关键事实</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%89%E5%B1%82%EF%BC%9A%E8%AF%84%E4%BC%B0%E9%9B%86%E5%9B%9E%E5%BD%92"><span class="toc-number">7.4.</span> <span class="toc-text">第三层：评估集回归</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%B5%8B%E8%AF%95%E9%87%8C%E7%9A%84%E5%87%A0%E4%B8%AA%E5%9D%91"><span class="toc-number">7.5.</span> <span class="toc-text">测试里的几个坑</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%AE%8C%E6%95%B4%E7%A4%BA%E4%BE%8B%EF%BC%9A%E5%B8%A6%E6%8A%A4%E6%A0%8F%E5%92%8C%E7%9B%91%E6%8E%A7%E7%9A%84-Spring-Boot-%E5%8A%A9%E6%89%8B"><span class="toc-number">8.</span> <span class="toc-text">完整示例：带护栏和监控的 Spring Boot 助手</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-number">9.</span> <span class="toc-text">常见问题</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BA%94%E7%94%A8%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%8F%90%E7%A4%BA%E6%89%BE%E5%88%B0%E5%A4%9A%E4%B8%AA%E5%90%8C%E7%B1%BB%E5%9E%8B-Bean"><span class="toc-number">9.1.</span> <span class="toc-text">应用启动失败，提示找到多个同类型 Bean</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%A0%E4%BD%8D%E7%AC%A6%E6%8A%A5%E9%94%99%EF%BC%8C%E6%88%96%E8%80%85%E6%A8%A1%E5%9E%8B%E5%90%8D%E8%A2%AB%E5%BD%93%E6%88%90-Bean-%E5%90%8D"><span class="toc-number">9.2.</span> <span class="toc-text">占位符报错，或者模型名被当成 Bean 名</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%B6%85%E6%97%B6%E8%AE%BE%E7%BD%AE%E4%B8%8D%E7%94%9F%E6%95%88"><span class="toc-number">9.3.</span> <span class="toc-text">超时设置不生效</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8A%A0%E4%BA%86%E7%9B%91%E5%90%AC%E5%99%A8%EF%BC%8C%E6%8C%87%E6%A0%87%E9%87%8C%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89"><span class="toc-number">9.4.</span> <span class="toc-text">加了监听器，指标里什么都没有</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BC%80%E4%BA%86%E8%BE%93%E5%87%BA%E6%8A%A4%E6%A0%8F%EF%BC%8C%E6%B5%81%E5%BC%8F%E8%BE%93%E5%87%BA%E5%8F%98%E5%BE%97%E4%B8%8D%E6%98%AF%E9%80%90%E5%AD%97%E5%87%BA%E4%BA%86"><span class="toc-number">9.5.</span> <span class="toc-text">开了输出护栏，流式输出变得不是逐字出了</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%8A%A4%E6%A0%8F%E4%B8%80%E7%9B%B4%E9%87%8D%E8%AF%95%EF%BC%8C%E5%93%8D%E5%BA%94%E5%BE%88%E6%85%A2"><span class="toc-number">9.6.</span> <span class="toc-text">护栏一直重试，响应很慢</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%9B%91%E5%90%AC%E5%99%A8%E9%87%8C%E6%89%93%E4%BA%86%E6%AD%A3%E6%96%87%E6%97%A5%E5%BF%97%EF%BC%8C%E8%A2%AB%E5%AE%89%E5%85%A8%E9%83%A8%E9%97%A8%E9%97%AE%E8%B4%A3"><span class="toc-number">9.7.</span> <span class="toc-text">监听器里打了正文日志，被安全部门问责</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Starter-%E7%89%88%E6%9C%AC%E5%92%8C-Spring-Boot-%E7%89%88%E6%9C%AC%E4%B8%8D%E5%8C%B9%E9%85%8D"><span class="toc-number">9.8.</span> <span class="toc-text">Starter 版本和 Spring Boot 版本不匹配</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%80%BB%E7%BB%93"><span class="toc-number">10.</span> <span class="toc-text">总结</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261205/" title="LangChain4j 综合实战：企业知识库问答助手">LangChain4j 综合实战：企业知识库问答助手</a><time datetime="2026-12-05T02:00:00.000Z" title="发表于 2026-12-05 10:00:00">2026-12-05</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261204/" title="LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试">LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试</a><time datetime="2026-12-04T02:00:00.000Z" title="发表于 2026-12-04 10:00:00">2026-12-04</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261203/" title="LangChain4j：Agentic 工作流、多 Agent 编排与人工介入">LangChain4j：Agentic 工作流、多 Agent 编排与人工介入</a><time datetime="2026-12-03T02:00:00.000Z" title="发表于 2026-12-03 10:00:00">2026-12-03</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261202/" title="LangChain4j：MCP 客户端接入与外部工具集成">LangChain4j：MCP 客户端接入与外部工具集成</a><time datetime="2026-12-02T02:00:00.000Z" title="发表于 2026-12-02 10:00:00">2026-12-02</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261201/" title="LangChain4j RAG 进阶：查询改写、多路检索、重排序与效果评估">LangChain4j RAG 进阶：查询改写、多路检索、重排序与效果评估</a><time datetime="2026-12-01T02:00:00.000Z" title="发表于 2026-12-01 10:00:00">2026-12-01</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2019 - 2026 By Junly</div><div class="footer_custom_text">Hi, welcome to my <a href="https://junly.top/">blog</a>!</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const preMermaidEle = document.querySelectorAll('#article-container pre.mermaid')
+    const codeMermaidEle = document.querySelectorAll('#article-container pre > code.mermaid')
+    if (preMermaidEle.length === 0 && codeMermaidEle.length === 0) return
+
+    preMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.replaceWith(newEle)
+    })
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(function() {
+  const abcjsInit = function() {
+    const abcjsFn = function() {
+      setTimeout(function() {
+        const sheets = document.querySelectorAll(".abc-music-sheet")
+        for (let i = 0; i < sheets.length; i++) {
+          const ele = sheets[i]
+          if (ele.children.length > 0) continue
+
+          // Parse parameters from data-params attribute
+          let params = {}
+          const dp = ele.getAttribute("data-params")
+          if (dp) {
+            try {
+              params = JSON.parse(dp)
+            } catch (e) {
+              console.error("Failed to parse data-params:", e)
+            }
+          }
+
+          // Merge parsed parameters with the responsive option
+          // Ensures params content appears before responsive
+          const options = { ...params, responsive: "resize" }
+
+          // Render the music score using ABCJS.renderAbc
+          ABCJS.renderAbc(ele, ele.innerHTML, options)
+        }
+      }, 100)
+    }
+
+    if (typeof ABCJS === "object") {
+      abcjsFn()
+    } else {
+      btf.getScript("https://cdn.jsdelivr.net/npm/abcjs/dist/abcjs-basic-min.min.js").then(abcjsFn)
+    }
+  }
+
+  if (window.pjax) {
+    abcjsInit()
+  } else {
+    window.addEventListener("load", abcjsInit)
+  }
+
+  btf.addGlobalFn("encrypt", abcjsInit, "abcjs")
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const commentCount = n => {
+    const isCommentCount = document.querySelector('#post-meta .gitalk-comment-count')
+    if (isCommentCount) {
+      isCommentCount.textContent= n
+    }
+  }
+
+  const initGitalk = (el, path) => {
+    if (isShuoshuo) {
+      window.shuoshuoComment.destroyGitalk = () => {
+        if (el.children.length) {
+          el.innerHTML = ''
+          el.classList.add('no-comment')
+        }
+      }
+    }
+
+    const gitalk = new Gitalk({
+      clientID: 'Ov23lidcX9iD6jBEI5L7',
+      clientSecret: '016b550ae68c0cb214b229032d9c4525642ae8f4',
+      repo: 'wujunbiao1002.github.io',
+      owner: 'wujunbiao1002',
+      admin: ['wujunbiao1002'],
+      updateCountCallback: commentCount,
+      ...option,
+      id: isShuoshuo ? path : (option && option.id) || '20850d2b9c562330a7562f42c370f786'
+    })
+
+    gitalk.render('gitalk-container')
+  }
+
+  const loadGitalk = async(el, path) => {
+    if (typeof Gitalk === 'function') initGitalk(el, path)
+    else {
+      await btf.getCSS('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.css')
+      await btf.getScript('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.js')
+      initGitalk(el, path)
+    }
+  }
+
+  if (isShuoshuo) {
+    'Gitalk' === 'Gitalk'
+      ? window.shuoshuoComment = { loadComment: loadGitalk }
+      : window.loadOtherComment = loadGitalk
+    return
+  }
+
+  if ('Gitalk' === 'Gitalk' || !true) {
+    if (true) btf.loadComment(document.getElementById('gitalk-container'), loadGitalk)
+    else loadGitalk()
+  } else {
+    window.loadOtherComment = loadGitalk
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js"></script></div></div></body></html>

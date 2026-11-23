@@ -1,0 +1,542 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>LangChain4j：AI Services、提示词模板与结构化输出 | Junly博客</title><meta name="author" content="Junly"><meta name="copyright" content="Junly"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="LangChain4j 学习专项第 3 篇：用 AI Services 把大模型调用声明成 Java 接口，讲清 @SystemMessage、@UserMessage、@V 提示词模板，返回 POJO、枚举、List 的结构化输出，JSON Schema 的开启方式与 Result 元数据。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="LangChain4j：AI Services、提示词模板与结构化输出">
+<meta property="og:url" content="https://junly.top/posts/20261126/index.html">
+<meta property="og:site_name" content="Junly博客">
+<meta property="og:description" content="LangChain4j 学习专项第 3 篇：用 AI Services 把大模型调用声明成 Java 接口，讲清 @SystemMessage、@UserMessage、@V 提示词模板，返回 POJO、枚举、List 的结构化输出，JSON Schema 的开启方式与 Result 元数据。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://junly.top/assets/images/profile-photo.jpg">
+<meta property="article:published_time" content="2026-11-26T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-23T09:35:16.982Z">
+<meta property="article:author" content="Junly">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="大模型">
+<meta property="article:tag" content="LangChain4j">
+<meta property="article:tag" content="提示词工程">
+<meta property="article:tag" content="结构化输出">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://junly.top/assets/images/profile-photo.jpg"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "LangChain4j：AI Services、提示词模板与结构化输出",
+  "url": "https://junly.top/posts/20261126/",
+  "image": "https://junly.top/assets/images/profile-photo.jpg",
+  "datePublished": "2026-11-26T02:00:00.000Z",
+  "dateModified": "2026-11-23T09:35:16.982Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Junly",
+      "url": "https://junly.top/"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/assets/images/profile-photo.jpg"><link rel="canonical" href="https://junly.top/posts/20261126/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":true,"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '天',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: {"limitCount":150,"languages":{"author":"作者: Junly","link":"链接: ","source":"来源: Junly博客","info":"著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。"}},
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"bottom-left"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: true,
+  percent: {
+    toc: true,
+    rightside: true,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'LangChain4j：AI Services、提示词模板与结构化输出',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="baidu-site-verification" content="codeva-k0d9ZIw7DO" /><meta name="google-site-verification" content="9jnsxUENtiLH24T-HrkqgEhI0w4Q60Aiev---QPXpoA" /><meta name="msvalidate.01" content="DBE48F0A8E8F0237EFF7A607846D2413" /><link rel="stylesheet" href="/assets/css/movies.css?1"><link rel="stylesheet" href="/assets/css/home.css?28"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">154</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">294</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Junly博客</span></a><a class="nav-page-title" href="/"><span class="site-name">LangChain4j：AI Services、提示词模板与结构化输出</span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">LangChain4j：AI Services、提示词模板与结构化输出</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-11-26T02:00:00.000Z" title="发表于 2026-11-26 10:00:00">2026-11-26</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-11-23T09:35:16.982Z" title="更新于 2026-11-23 17:35:16">2026-11-23</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/AI/">AI</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">3.9k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>15分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><blockquote>
+<p>本文是 <a href="/langchain4j/">LangChain4j 学习专项</a> 的第 3 篇。示例基于 LangChain4j <code>1.24.0</code>，需要引入 <code>langchain4j</code> 主模块。</p>
+</blockquote>
+<h1 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h1><p>上一篇用低层 API 写多轮对话，代码里一半是在拼消息、取文本。业务里再加上”让模型返回 JSON 再转成对象”，还得写提示词告诉模型输出格式、解析 JSON、处理解析失败，样板代码会更多。</p>
+<p>AI Services 解决的就是这个问题。思路和 MyBatis 的 Mapper、Spring Data 的 Repository 类似：开发者只定义接口，用注解描述提示词，框架在运行时生成实现。</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">interface</span> <span class="title class_">Translator</span> &#123;</span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是专业的技术文档翻译&quot;)</span></span><br><span class="line">    <span class="meta">@UserMessage(&quot;把下面的内容翻译成&#123;&#123;language&#125;&#125;：&#123;&#123;text&#125;&#125;&quot;)</span></span><br><span class="line">    String <span class="title function_">translate</span><span class="params">(<span class="meta">@V(&quot;text&quot;)</span> String text, <span class="meta">@V(&quot;language&quot;)</span> String language)</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">Translator</span> <span class="variable">translator</span> <span class="operator">=</span> AiServices.create(Translator.class, model);</span><br><span class="line"><span class="type">String</span> <span class="variable">english</span> <span class="operator">=</span> translator.translate(<span class="string">&quot;向量数据库&quot;</span>, <span class="string">&quot;英文&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<p>调用方完全看不到 <code>ChatModel</code>、<code>UserMessage</code> 这些类型，就像在调一个普通的 Java 服务。</p>
+<h1 id="AI-Services-是怎么工作的"><a href="#AI-Services-是怎么工作的" class="headerlink" title="AI Services 是怎么工作的"></a>AI Services 是怎么工作的</h1><p><code>AiServices</code> 用 JDK 动态代理为接口生成实现。调用接口方法时，代理大致做了这些事：</p>
+<pre class="mermaid">sequenceDiagram
+    participant App as 业务代码
+    participant Proxy as AI Service 代理
+    participant CM as ChatModel
+    App->>Proxy: translate("向量数据库", "英文")
+    Proxy->>Proxy: 解析 @SystemMessage、@UserMessage，填充 
+    Proxy->>Proxy: 返回类型是 POJO 时，生成 JSON Schema 或格式说明
+    Proxy->>Proxy: 加载 ChatMemory、检索 RAG 内容（配置了才有）
+    Proxy->>CM: chat(ChatRequest)
+    CM-->>Proxy: ChatResponse
+    Proxy->>Proxy: 需要时执行工具并再次调用模型
+    Proxy->>Proxy: 按返回类型转换结果
+    Proxy-->>App: String / POJO / enum ...</pre>
+
+<p>图里的记忆、RAG、工具调用都是可选的，通过 builder 配置。本篇只讲提示词和返回值，其余能力后面几篇逐个加进来。</p>
+<h1 id="创建-AI-Service"><a href="#创建-AI-Service" class="headerlink" title="创建 AI Service"></a>创建 AI Service</h1><p>最简单的方式是 <code>AiServices.create</code>：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">Assistant</span> <span class="variable">assistant</span> <span class="operator">=</span> AiServices.create(Assistant.class, model);</span><br></pre></td></tr></table></figure>
+
+<p>需要更多配置时用 builder。这里先列出后续文章会用到的选项，有个整体印象：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">Assistant</span> <span class="variable">assistant</span> <span class="operator">=</span> AiServices.builder(Assistant.class)</span><br><span class="line">        .chatModel(model)                                          <span class="comment">// 本篇</span></span><br><span class="line">        .systemMessageProvider(memoryId -&gt; <span class="string">&quot;你是 Junly 的技术助手&quot;</span>)   <span class="comment">// 本篇</span></span><br><span class="line">        .chatMemoryProvider(id -&gt; MessageWindowChatMemory.withMaxMessages(<span class="number">20</span>)) <span class="comment">// 第 4 篇</span></span><br><span class="line">        .tools(<span class="keyword">new</span> <span class="title class_">OrderTools</span>())                                   <span class="comment">// 第 6 篇</span></span><br><span class="line">        .contentRetriever(contentRetriever)                        <span class="comment">// 第 7 篇</span></span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<p>AI Service 通常创建一次后复用，在 Spring 里就是一个单例 Bean。有一点要注意：配置了记忆后，不要用同一个 memoryId 并发调用，框架不会加锁，同一会话的消息可能被写乱（第 4 篇细讲）。</p>
+<h1 id="提示词：-SystemMessage-与-UserMessage"><a href="#提示词：-SystemMessage-与-UserMessage" class="headerlink" title="提示词：@SystemMessage 与 @UserMessage"></a>提示词：@SystemMessage 与 @UserMessage</h1><h2 id="系统消息"><a href="#系统消息" class="headerlink" title="系统消息"></a>系统消息</h2><p><code>@SystemMessage</code> 可以放在方法上，也可以放在接口上。放在接口上时对所有方法生效，方法上的注解优先级更高：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@SystemMessage(&quot;你是 Junly 博客的技术助手，回答要简洁，代码使用 Java 17&quot;)</span></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">TechAssistant</span> &#123;</span><br><span class="line"></span><br><span class="line">    String <span class="title function_">chat</span><span class="params">(String question)</span>;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是代码审查专家，只指出问题，不重写代码&quot;)</span></span><br><span class="line">    String <span class="title function_">review</span><span class="params">(String code)</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>子接口不会继承父接口上的 <code>@SystemMessage</code>，需要的话在子接口上重新声明。</p>
+<p>提示词较长时，放到 classpath 资源文件里：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@SystemMessage(fromResource = &quot;prompts/code-reviewer.txt&quot;)</span></span><br><span class="line">String <span class="title function_">review</span><span class="params">(String code)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>系统消息需要按用户动态生成时，用 builder 的 <code>systemMessageProvider</code>，参数是会话的 memoryId：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">TechAssistant</span> <span class="variable">assistant</span> <span class="operator">=</span> AiServices.builder(TechAssistant.class)</span><br><span class="line">        .chatModel(model)</span><br><span class="line">        .systemMessageProvider(memoryId -&gt; <span class="string">&quot;你正在为用户 &quot;</span> + memoryId + <span class="string">&quot; 服务&quot;</span>)</span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<h2 id="用户消息与模板变量"><a href="#用户消息与模板变量" class="headerlink" title="用户消息与模板变量"></a>用户消息与模板变量</h2><p>方法只有一个参数时，不加注解它就是用户消息；也可以用 <code>@UserMessage</code> 写模板，<code>&#123;&#123;it&#125;&#125;</code> 代表这个唯一的参数：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@UserMessage(&quot;用一句话总结下面这段内容：&#123;&#123;it&#125;&#125;&quot;)</span></span><br><span class="line">String <span class="title function_">summarize</span><span class="params">(String text)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>多个参数时，用 <code>@V</code> 给参数命名，在模板里用 <code>&#123;&#123;名字&#125;&#125;</code> 引用：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@UserMessage(&quot;&quot;&quot;</span></span><br><span class="line"><span class="meta">        根据以下信息生成一封面试邀请邮件：</span></span><br><span class="line"><span class="meta">        候选人：&#123;&#123;name&#125;&#125;</span></span><br><span class="line"><span class="meta">        岗位：&#123;&#123;position&#125;&#125;</span></span><br><span class="line"><span class="meta">        面试时间：&#123;&#123;time&#125;&#125;</span></span><br><span class="line"><span class="meta">        &quot;&quot;&quot;)</span></span><br><span class="line">String <span class="title function_">inviteEmail</span><span class="params">(<span class="meta">@V(&quot;name&quot;)</span> String name,</span></span><br><span class="line"><span class="params">                   <span class="meta">@V(&quot;position&quot;)</span> String position,</span></span><br><span class="line"><span class="params">                   <span class="meta">@V(&quot;time&quot;)</span> String time)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>如果编译时打开了 <code>-parameters</code>（Spring Boot 的 Maven 插件默认打开），<code>@V</code> 可以省略，直接用参数名。为了在任何编译环境下都能运行，学习示例里都显式写上 <code>@V</code>。</p>
+<p><code>@UserMessage</code> 同样支持 <code>fromResource</code>。</p>
+<h2 id="提示词模板的独立用法"><a href="#提示词模板的独立用法" class="headerlink" title="提示词模板的独立用法"></a>提示词模板的独立用法</h2><p>不用 AI Services 时，也可以单独使用 <code>PromptTemplate</code> 填充变量，得到的 <code>Prompt</code> 可以转成 <code>UserMessage</code> 或 <code>SystemMessage</code>：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> dev.langchain4j.model.input.Prompt;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.model.input.PromptTemplate;</span><br><span class="line"></span><br><span class="line"><span class="type">PromptTemplate</span> <span class="variable">template</span> <span class="operator">=</span> PromptTemplate.from(<span class="string">&quot;把下面的内容翻译成&#123;&#123;language&#125;&#125;：&#123;&#123;text&#125;&#125;&quot;</span>);</span><br><span class="line"><span class="type">Prompt</span> <span class="variable">prompt</span> <span class="operator">=</span> template.apply(Map.of(<span class="string">&quot;language&quot;</span>, <span class="string">&quot;英文&quot;</span>, <span class="string">&quot;text&quot;</span>, <span class="string">&quot;向量数据库&quot;</span>));</span><br><span class="line"></span><br><span class="line"><span class="type">ChatResponse</span> <span class="variable">response</span> <span class="operator">=</span> model.chat(prompt.toUserMessage());</span><br></pre></td></tr></table></figure>
+
+<p>模板里还可以直接使用 <code>&#123;&#123;current_date&#125;&#125;</code>、<code>&#123;&#123;current_time&#125;&#125;</code>、<code>&#123;&#123;current_date_time&#125;&#125;</code> 这几个内置变量，由框架填入当前日期时间，适合”今天是几号”这类依赖时间的提示词。</p>
+<h1 id="返回类型"><a href="#返回类型" class="headerlink" title="返回类型"></a>返回类型</h1><p>AI Service 方法的返回类型决定了框架怎么处理模型回复：</p>
+<table>
+<thead>
+<tr>
+<th>返回类型</th>
+<th>行为</th>
+<th>本专项</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>String</code></td>
+<td>模型回复的原始文本，不做解析</td>
+<td>本篇</td>
+</tr>
+<tr>
+<td><code>AiMessage</code> &#x2F; <code>ChatResponse</code></td>
+<td>未加工的回复，<code>ChatResponse</code> 带 Token 用量和结束原因</td>
+<td>本篇</td>
+</tr>
+<tr>
+<td><code>boolean</code>、数字、枚举、POJO、<code>List</code> 等</td>
+<td>通过结构化输出解析成 Java 类型</td>
+<td>本篇</td>
+</tr>
+<tr>
+<td><code>Result&lt;T&gt;</code></td>
+<td>在上面任一类型外包一层元数据</td>
+<td>本篇</td>
+</tr>
+<tr>
+<td><code>TokenStream</code>、<code>Flux&lt;String&gt;</code></td>
+<td>流式输出</td>
+<td>第 5 篇</td>
+</tr>
+<tr>
+<td><code>CompletableFuture&lt;T&gt;</code> 等</td>
+<td>非阻塞调用（实验特性）</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h1 id="结构化输出"><a href="#结构化输出" class="headerlink" title="结构化输出"></a>结构化输出</h1><h2 id="从文本里抽取对象"><a href="#从文本里抽取对象" class="headerlink" title="从文本里抽取对象"></a>从文本里抽取对象</h2><p>后端接入大模型，最常见的需求其实不是聊天，而是把非结构化文本变成结构化数据：从简历里抽取候选人信息、给工单分类、判断评论情感。AI Services 让这类需求只需要一个方法声明：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">package</span> top.junly.lc4j.ch03;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.model.output.structured.Description;</span><br><span class="line"><span class="keyword">import</span> com.fasterxml.jackson.annotation.JsonProperty;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> java.util.List;</span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">Resume</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">record</span> <span class="title class_">Candidate</span><span class="params">(</span></span><br><span class="line"><span class="params">            @JsonProperty(required = <span class="literal">true</span>)</span> String name,</span><br><span class="line">            <span class="meta">@Description(&quot;工作年限，整数，例如 5&quot;)</span> Integer yearsOfExperience,</span><br><span class="line">            <span class="meta">@Description(&quot;掌握的技术栈，例如 Java、MySQL、Redis&quot;)</span> List&lt;String&gt; skills,</span><br><span class="line">            Education highestEducation,</span><br><span class="line">            String email</span><br><span class="line">    ) &#123;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">enum</span> <span class="title class_">Education</span> &#123;</span><br><span class="line">        COLLEGE, BACHELOR, MASTER, DOCTOR</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">interface</span> <span class="title class_">ResumeParser</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是招聘助手，从简历文本中抽取候选人信息。原文没有的信息保持为空，不要编造&quot;)</span></span><br><span class="line">    Resume.Candidate <span class="title function_">parse</span><span class="params">(String resumeText)</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">ResumeParser</span> <span class="variable">parser</span> <span class="operator">=</span> AiServices.create(ResumeParser.class, model);</span><br><span class="line">Resume.<span class="type">Candidate</span> <span class="variable">c</span> <span class="operator">=</span> parser.parse(<span class="string">&quot;&quot;&quot;</span></span><br><span class="line"><span class="string">        张三，2019 年本科毕业于某大学计算机专业，先后在两家互联网公司从事 Java 后端开发，</span></span><br><span class="line"><span class="string">        熟悉 Spring Boot、MySQL、Redis、Kafka。邮箱 zhangsan@example.com</span></span><br><span class="line"><span class="string">        &quot;&quot;&quot;</span>);</span><br><span class="line"></span><br><span class="line">System.out.println(c.name() + <span class="string">&quot; / &quot;</span> + c.yearsOfExperience() + <span class="string">&quot; 年 / &quot;</span> + c.skills());</span><br></pre></td></tr></table></figure>
+
+<p>几个细节：</p>
+<ul>
+<li><strong><code>@Description</code></strong> 写在类或字段上，告诉模型这个字段是什么、格式是什么，等于把字段说明写进了提示词。写在枚举常量上不会生效。</li>
+<li><strong>字段默认是可选的</strong>。这是有意的设计：都设成必填，模型找不到信息时会编一个”张三”或”示例邮箱”凑数。确实必须有的字段用 <code>@JsonProperty(required = true)</code> 标记。</li>
+<li><strong>可选字段尽量用包装类型</strong>。<code>int</code> 在模型没给值时会变成 <code>0</code>，分不清是”0 年经验”还是”没提到”；用 <code>Integer</code> 会得到 <code>null</code>。</li>
+</ul>
+<h2 id="分类、判断与列表"><a href="#分类、判断与列表" class="headerlink" title="分类、判断与列表"></a>分类、判断与列表</h2><p>返回枚举就是分类，返回 <code>boolean</code> 就是判断，返回 <code>List</code> 就是列表抽取：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">enum</span> <span class="title class_">Priority</span> &#123; P0, P1, P2, P3 &#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">TicketAnalyzer</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@UserMessage(&quot;&quot;&quot;</span></span><br><span class="line"><span class="meta">            根据工单描述判断优先级：</span></span><br><span class="line"><span class="meta">            P0 线上核心功能不可用；P1 核心功能受损但有替代方案；</span></span><br><span class="line"><span class="meta">            P2 非核心功能问题；P3 优化建议。</span></span><br><span class="line"><span class="meta">            工单：&#123;&#123;it&#125;&#125;</span></span><br><span class="line"><span class="meta">            &quot;&quot;&quot;)</span></span><br><span class="line">    Priority <span class="title function_">priority</span><span class="params">(String ticket)</span>;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@UserMessage(&quot;这条评论是否在投诉？&#123;&#123;it&#125;&#125;&quot;)</span></span><br><span class="line">    <span class="type">boolean</span> <span class="title function_">isComplaint</span><span class="params">(String comment)</span>;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@UserMessage(&quot;列出这段需求中涉及的所有接口名称：&#123;&#123;it&#125;&#125;&quot;)</span></span><br><span class="line">    List&lt;String&gt; <span class="title function_">apis</span><span class="params">(String requirement)</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>枚举的含义最好在提示词里写清楚。模型只看到 <code>P0</code>、<code>P1</code> 这样的名字，是猜不出你们团队对优先级的定义的。</p>
+<h2 id="三种实现方式与-JSON-Schema"><a href="#三种实现方式与-JSON-Schema" class="headerlink" title="三种实现方式与 JSON Schema"></a>三种实现方式与 JSON Schema</h2><p>框架让模型输出 JSON 有三种方式，可靠性从高到低：</p>
+<table>
+<thead>
+<tr>
+<th>方式</th>
+<th>原理</th>
+<th>可靠性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JSON Schema</td>
+<td>把 Schema 放进请求的专用字段，模型按 Schema 约束生成</td>
+<td>最高，输出一定是合法 JSON 且结构匹配</td>
+</tr>
+<tr>
+<td>提示词 + JSON 模式</td>
+<td>提示词描述格式，同时开启厂商的 JSON 模式</td>
+<td>保证是合法 JSON，结构不一定对</td>
+</tr>
+<tr>
+<td>仅提示词</td>
+<td>在用户消息末尾追加格式说明，再解析回复</td>
+<td>最低，可能多出解释文字或格式错误</td>
+</tr>
+</tbody></table>
+<p><strong>默认用的是第三种。</strong> 要用 JSON Schema，需要同时满足三个条件：方法返回 POJO 等支持的类型；模型支持 JSON Schema（OpenAI、Azure OpenAI、Gemini、Mistral、Ollama、Amazon Bedrock 等）；在模型上显式开启。以 OpenAI 为例：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> <span class="keyword">static</span> dev.langchain4j.model.chat.Capability.RESPONSE_FORMAT_JSON_SCHEMA;</span><br><span class="line"></span><br><span class="line"><span class="type">ChatModel</span> <span class="variable">model</span> <span class="operator">=</span> OpenAiChatModel.builder()</span><br><span class="line">        .apiKey(System.getenv(<span class="string">&quot;OPENAI_API_KEY&quot;</span>))</span><br><span class="line">        .modelName(<span class="string">&quot;gpt-4o-mini&quot;</span>)</span><br><span class="line">        .supportedCapabilities(RESPONSE_FORMAT_JSON_SCHEMA)</span><br><span class="line">        .strictJsonSchema(<span class="literal">true</span>)</span><br><span class="line">        .build();</span><br></pre></td></tr></table></figure>
+
+<p>开启后，框架会根据返回类型自动生成 Schema，Schema 名称取类的简单类名。<strong>任何一个条件不满足，框架会静默退回到仅提示词的方式，不会报错。</strong> 结构化输出不稳定时，先打开 <code>logRequests</code> 看请求里有没有 <code>response_format</code> 和 Schema。</p>
+<p>OpenAI 兼容接口的厂商不一定支持 JSON Schema，即使接口兼容，开启后也可能报 400，以厂商文档为准。</p>
+<p>支持的类型也和方式有关：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>JSON Schema</th>
+<th>仅提示词</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>POJO、record、嵌套 POJO、枚举</td>
+<td>支持</td>
+<td>支持</td>
+</tr>
+<tr>
+<td><code>List</code>&#x2F;<code>Set</code> 中放 POJO</td>
+<td>支持</td>
+<td>不支持</td>
+</tr>
+<tr>
+<td><code>List</code>&#x2F;<code>Set</code> 中放枚举或 String</td>
+<td>支持</td>
+<td>支持</td>
+</tr>
+<tr>
+<td>基本类型与包装类、<code>BigDecimal</code></td>
+<td>支持</td>
+<td>支持</td>
+</tr>
+<tr>
+<td><code>LocalDate</code>、<code>LocalDateTime</code> 等日期类型</td>
+<td>不支持</td>
+<td>支持</td>
+</tr>
+<tr>
+<td><code>Map</code></td>
+<td>不支持</td>
+<td>支持</td>
+</tr>
+</tbody></table>
+<p>日期类型在 JSON Schema 下不支持，可以先用 <code>String</code> 接收，再自己解析。另外，AI Services 的流式模式不支持 JSON Schema。</p>
+<h2 id="低层-API-的写法"><a href="#低层-API-的写法" class="headerlink" title="低层 API 的写法"></a>低层 API 的写法</h2><p>不用 AI Services 也能使用 JSON Schema，代价是 Schema 要自己构建、结果要自己解析。了解这种写法有助于理解 AI Services 在背后做了什么：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> dev.langchain4j.model.chat.request.ResponseFormat;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.model.chat.request.json.JsonObjectSchema;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.model.chat.request.json.JsonSchema;</span><br><span class="line"><span class="keyword">import</span> <span class="keyword">static</span> dev.langchain4j.model.chat.request.ResponseFormatType.JSON;</span><br><span class="line"></span><br><span class="line"><span class="type">ResponseFormat</span> <span class="variable">format</span> <span class="operator">=</span> ResponseFormat.builder()</span><br><span class="line">        .type(JSON)</span><br><span class="line">        .jsonSchema(JsonSchema.builder()</span><br><span class="line">                .name(<span class="string">&quot;Candidate&quot;</span>)            <span class="comment">// OpenAI 要求必须有名称</span></span><br><span class="line">                .rootElement(JsonObjectSchema.builder()</span><br><span class="line">                        .addStringProperty(<span class="string">&quot;name&quot;</span>)</span><br><span class="line">                        .addIntegerProperty(<span class="string">&quot;yearsOfExperience&quot;</span>, <span class="string">&quot;工作年限&quot;</span>)</span><br><span class="line">                        .required(<span class="string">&quot;name&quot;</span>)</span><br><span class="line">                        .build())</span><br><span class="line">                .build())</span><br><span class="line">        .build();</span><br><span class="line"></span><br><span class="line"><span class="type">ChatResponse</span> <span class="variable">response</span> <span class="operator">=</span> model.chat(ChatRequest.builder()</span><br><span class="line">        .messages(UserMessage.from(<span class="string">&quot;从简历中抽取信息：&quot;</span> + resumeText))</span><br><span class="line">        .responseFormat(format)</span><br><span class="line">        .build());</span><br><span class="line"></span><br><span class="line"><span class="type">Candidate</span> <span class="variable">c</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ObjectMapper</span>().readValue(response.aiMessage().text(), Candidate.class);</span><br></pre></td></tr></table></figure>
+
+<h1 id="Result：拿到元数据"><a href="#Result：拿到元数据" class="headerlink" title="Result：拿到元数据"></a>Result：拿到元数据</h1><p>返回值直接是业务对象时，Token 用量、结束原因这些信息就拿不到了。用 <code>Result&lt;T&gt;</code> 包一层：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> dev.langchain4j.service.Result;</span><br><span class="line"></span><br><span class="line"><span class="keyword">interface</span> <span class="title class_">ResumeParser</span> &#123;</span><br><span class="line">    <span class="meta">@SystemMessage(&quot;你是招聘助手，从简历文本中抽取候选人信息。原文没有的信息保持为空&quot;)</span></span><br><span class="line">    Result&lt;Resume.Candidate&gt; parse(String resumeText);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">Result&lt;Resume.Candidate&gt; result = parser.parse(text);</span><br><span class="line">Resume.<span class="type">Candidate</span> <span class="variable">candidate</span> <span class="operator">=</span> result.content();</span><br><span class="line"><span class="type">TokenUsage</span> <span class="variable">usage</span> <span class="operator">=</span> result.tokenUsage();</span><br><span class="line"><span class="type">FinishReason</span> <span class="variable">reason</span> <span class="operator">=</span> result.finishReason();</span><br></pre></td></tr></table></figure>
+
+<p><code>Result</code> 还提供 <code>toolExecutions()</code>（第 6 篇的工具调用记录）和 <code>sources()</code>（第 7 篇 RAG 检索到的内容）。一次方法调用如果触发了多次模型请求，<code>tokenUsage()</code> 是累加后的总量。</p>
+<p><code>T</code> 必须是模型能生成的类型，写成 <code>Result&lt;ChatResponse&gt;</code> 之类会在创建 AI Service 时直接报错。</p>
+<h1 id="一个完整的例子：工单助手"><a href="#一个完整的例子：工单助手" class="headerlink" title="一个完整的例子：工单助手"></a>一个完整的例子：工单助手</h1><p>把本篇内容组合起来，写一个工单分析服务：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">package</span> top.junly.lc4j.ch03;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.model.output.structured.Description;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.service.AiServices;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.service.Result;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.service.SystemMessage;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.service.UserMessage;</span><br><span class="line"><span class="keyword">import</span> dev.langchain4j.service.V;</span><br><span class="line"><span class="keyword">import</span> top.junly.lc4j.common.Models;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> java.util.List;</span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">TicketAssistantDemo</span> &#123;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">enum</span> <span class="title class_">Priority</span> &#123; P0, P1, P2, P3 &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">enum</span> <span class="title class_">Category</span> &#123; BUG, FEATURE, QUESTION, PERFORMANCE &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">record</span> <span class="title class_">TicketAnalysis</span><span class="params">(</span></span><br><span class="line"><span class="params">            Priority priority,</span></span><br><span class="line"><span class="params">            Category category,</span></span><br><span class="line"><span class="params">            @Description(&quot;涉及的系统模块，例如 订单、支付、库存&quot;)</span> List&lt;String&gt; modules,</span><br><span class="line">            <span class="meta">@Description(&quot;一句话概括问题，不超过 30 字&quot;)</span> String summary,</span><br><span class="line">            <span class="meta">@Description(&quot;建议的处理步骤，2 到 4 条&quot;)</span> List&lt;String&gt; suggestions</span><br><span class="line">    ) &#123;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="meta">@SystemMessage(fromResource = &quot;prompts/ticket-assistant.txt&quot;)</span></span><br><span class="line">    <span class="keyword">interface</span> <span class="title class_">TicketAssistant</span> &#123;</span><br><span class="line"></span><br><span class="line">        Result&lt;TicketAnalysis&gt; <span class="title function_">analyze</span><span class="params">(String ticket)</span>;</span><br><span class="line"></span><br><span class="line">        <span class="meta">@UserMessage(&quot;&quot;&quot;</span></span><br><span class="line"><span class="meta">                以 &#123;&#123;role&#125;&#125; 的口吻，给提交工单的用户写一段回复，说明已收到并告知预计处理时间。</span></span><br><span class="line"><span class="meta">                工单摘要：&#123;&#123;summary&#125;&#125;，优先级：&#123;&#123;priority&#125;&#125;</span></span><br><span class="line"><span class="meta">                &quot;&quot;&quot;)</span></span><br><span class="line">        String <span class="title function_">reply</span><span class="params">(<span class="meta">@V(&quot;role&quot;)</span> String role,</span></span><br><span class="line"><span class="params">                     <span class="meta">@V(&quot;summary&quot;)</span> String summary,</span></span><br><span class="line"><span class="params">                     <span class="meta">@V(&quot;priority&quot;)</span> Priority priority)</span>;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">static</span> <span class="keyword">void</span> <span class="title function_">main</span><span class="params">(String[] args)</span> &#123;</span><br><span class="line">        <span class="type">TicketAssistant</span> <span class="variable">assistant</span> <span class="operator">=</span> AiServices.create(TicketAssistant.class, Models.chatModel());</span><br><span class="line"></span><br><span class="line">        Result&lt;TicketAnalysis&gt; result = assistant.analyze(<span class="string">&quot;&quot;&quot;</span></span><br><span class="line"><span class="string">                今天上午 10 点开始，部分用户在 App 下单后一直停留在&quot;支付中&quot;，</span></span><br><span class="line"><span class="string">                支付宝显示已扣款，但订单状态没有变化，客服已经收到 30 多个投诉。</span></span><br><span class="line"><span class="string">                &quot;&quot;&quot;</span>);</span><br><span class="line"></span><br><span class="line">        <span class="type">TicketAnalysis</span> <span class="variable">analysis</span> <span class="operator">=</span> result.content();</span><br><span class="line">        System.out.println(analysis);</span><br><span class="line">        System.out.println(<span class="string">&quot;消耗 Token：&quot;</span> + result.tokenUsage().totalTokenCount());</span><br><span class="line"></span><br><span class="line">        System.out.println(assistant.reply(<span class="string">&quot;技术支持&quot;</span>, analysis.summary(), analysis.priority()));</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>src/main/resources/prompts/ticket-assistant.txt</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">你是电商平台的工单分析助手。</span><br><span class="line">优先级定义：P0 线上核心链路不可用或资金相关；P1 核心功能受损但有替代方案；P2 非核心功能问题；P3 优化建议。</span><br><span class="line">分析时只依据工单内容，信息不足的字段留空，不要猜测。</span><br></pre></td></tr></table></figure>
+
+<p><code>@V</code> 参数也可以是枚举等非字符串类型，填入模板时会调用 <code>toString()</code>。</p>
+<h1 id="常见问题"><a href="#常见问题" class="headerlink" title="常见问题"></a>常见问题</h1><h2 id="返回-POJO-时报-JSON-解析错误"><a href="#返回-POJO-时报-JSON-解析错误" class="headerlink" title="返回 POJO 时报 JSON 解析错误"></a>返回 POJO 时报 JSON 解析错误</h2><p>多数发生在仅提示词方式下：模型在 JSON 前后加了解释文字，或者用 Markdown 代码块包住了 JSON。优先给模型开启 JSON Schema；模型不支持的话，在系统消息里强调”只输出 JSON”，并把 <code>temperature</code> 调低。还要看一下 <code>finishReason</code>，<code>LENGTH</code> 说明 JSON 被截断了。</p>
+<h2 id="字段总是-null"><a href="#字段总是-null" class="headerlink" title="字段总是 null"></a>字段总是 null</h2><p>检查三处：字段名是否表意清楚（<code>n</code> 不如 <code>name</code>），是否加了 <code>@Description</code> 说明，原文里是否真有这个信息。使用 record 或类时，确保 Jackson 能反序列化，普通类需要无参构造器或 <code>@JsonCreator</code>。</p>
+<h2 id="模型编造了原文没有的信息"><a href="#模型编造了原文没有的信息" class="headerlink" title="模型编造了原文没有的信息"></a>模型编造了原文没有的信息</h2><p>不要把所有字段都设成必填。在系统消息里写明”原文没有的信息保持为空”，并配合包装类型接收。抽取结果用于业务决策时，关键字段要用规则做二次校验。</p>
+<h2 id="模板变量没有被替换"><a href="#模板变量没有被替换" class="headerlink" title="模板变量没有被替换"></a>模板变量没有被替换</h2><p><code>@V</code> 的名字要和模板里 <code>&#123;&#123;&#125;&#125;</code> 中的名字完全一致。没写 <code>@V</code> 时依赖 <code>-parameters</code> 编译参数，在 IDE 里直接运行可能没有开启这个参数，导致变量名变成 <code>arg0</code>。</p>
+<h2 id="一个接口里放多少方法合适"><a href="#一个接口里放多少方法合适" class="headerlink" title="一个接口里放多少方法合适"></a>一个接口里放多少方法合适</h2><p>按业务能力划分接口，一个接口对应一类任务，比如”工单助手””简历解析”。同一个接口的方法共享 builder 里的配置（记忆、工具、检索），职责混在一起后，配置会互相干扰。</p>
+<h1 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h1><ul>
+<li>AI Services 用动态代理把接口方法变成模型调用，<code>@SystemMessage</code>、<code>@UserMessage</code> 写提示词，<code>@V</code> 绑定模板变量。</li>
+<li>返回类型决定结果处理方式：<code>String</code> 原样返回，枚举、<code>boolean</code>、POJO、<code>List</code> 走结构化输出。</li>
+<li>结构化输出默认用提示词方式，可靠性一般；在支持的模型上开启 JSON Schema 后，输出结构有保证。</li>
+<li>字段默认可选，用 <code>@Description</code> 说明含义，用 <code>@JsonProperty(required = true)</code> 标记必填。</li>
+<li><code>Result&lt;T&gt;</code> 在业务对象之外提供 Token 用量、结束原因、工具调用和检索来源。</li>
+</ul>
+<p>现在的 AI Service 每次调用都是独立的，记不住上一句话。下一篇给它加上 ChatMemory，并解决多用户会话隔离和记忆持久化的问题。</p>
+<hr>
+<ul>
+<li>上一篇：<a href="/posts/20261125/">LangChain4j：ChatModel、消息类型、模型参数与多模态输入</a></li>
+<li>下一篇：<a href="/posts/20261127/">LangChain4j：ChatMemory、多用户会话与记忆持久化</a></li>
+<li>返回 <a href="/langchain4j/">LangChain4j 学习专项</a></li>
+<li>参考：<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/ai-services">AI Services</a>、<a target="_blank" rel="noopener" href="https://docs.langchain4j.dev/tutorials/structured-outputs">Structured Outputs</a></li>
+</ul>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://junly.top">Junly</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://junly.top/posts/20261126/">https://junly.top/posts/20261126/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://junly.top" target="_blank">Junly博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Java/">Java</a><a class="post-meta__tags" href="/tags/%E5%A4%A7%E6%A8%A1%E5%9E%8B/">大模型</a><a class="post-meta__tags" href="/tags/LangChain4j/">LangChain4j</a><a class="post-meta__tags" href="/tags/%E6%8F%90%E7%A4%BA%E8%AF%8D%E5%B7%A5%E7%A8%8B/">提示词工程</a><a class="post-meta__tags" href="/tags/%E7%BB%93%E6%9E%84%E5%8C%96%E8%BE%93%E5%87%BA/">结构化输出</a></div><div class="post-share"><div class="social-share" data-image="/assets/images/profile-photo.jpg" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><div class="post-reward"><div class="reward-button"><i class="fas fa-qrcode"></i>赞助</div><div class="reward-main"><ul class="reward-all"><li class="reward-item"><a href="/assets/images/pay/wechat.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/wechat.jpg" alt="微信"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="/assets/images/pay/alipay.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/alipay.jpg" alt="支付宝"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/posts/20261125/" title="LangChain4j：ChatModel、消息类型、模型参数与多模态输入"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">LangChain4j：ChatModel、消息类型、模型参数与多模态输入</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 2 篇。示例基于 LangChain4j 1.24.0，沿用第 1 篇的 Models.chatModel() 工厂。  前言上一篇用 model.chat(&quot;...&quot;) 跑通了第一次调用。这个方法用来演示足够了，但真实业务需要的东西要多一些：设定模型角色、带上历史消息、控制回复长度、统计 Token 成本、传图片给模型、处理限流和超时。 这些都属于 ChatModel 这一层。后面要讲的 AI Services、记忆、工具调用、RAG，底层最终都落到 ChatModel.chat(ChatRequest) 这一次调用上。这一层弄清楚了，后面遇到问题才知道往哪查。 模型是无状态的先记住一个前提：大模型接口本身不记得任何东西。每次调用，模型只能看到这一次请求里带过去的消息。 所以”多轮对话”的实际做法是，每一轮都把之前的消息原样带上： sequenceDiagram     participant App as 业务代码     participant LLM as 模型接口     App->>LLM:...</div></div></div></a><a class="pagination-related" href="/posts/20261127/" title="LangChain4j：ChatMemory、多用户会话与记忆持久化"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">LangChain4j：ChatMemory、多用户会话与记忆持久化</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 4 篇。示例基于 LangChain4j 1.24.0，沿用第 3 篇的 AI Services 写法。  前言第 2 篇讲过，模型接口是无状态的，多轮对话要靠每次带上历史消息。当时是手动维护一个 List&lt;ChatMessage&gt;，放到真实系统里马上会遇到几个问题：  对话越来越长，Token 费用和响应时间跟着涨，最后超出模型的上下文窗口。 系统有很多用户，每个用户、每个会话的消息要分开存。 服务重启或者多实例部署时，内存里的消息会丢失或者对不上。  LangChain4j 用 ChatMemory 统一处理这些问题。这一篇按”单会话记忆、淘汰策略、多用户隔离、持久化”的顺序展开。 记忆不等于历史开始之前先区分两个概念，官方文档特意强调过：     历史（History） 记忆（Memory）    内容 用户和 AI 之间完整的、原样的所有消息 发给模型的那部分信息   用途 在界面上展示聊天记录、审计 让模型”记得”上下文   会不会变 只追加，不修改 会淘汰旧消息，可能被摘要或注入 RAG...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/posts/20261124/" title="LangChain4j 入门：核心概念、项目搭建与第一次模型调用"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-24</div><div class="info-item-2">LangChain4j 入门：核心概念、项目搭建与第一次模型调用</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 1 篇。示例基于 LangChain4j 1.24.0，JDK 17。  前言Java 后端想接入大模型，最直接的做法是自己拼 HTTP 请求调模型厂商的接口。一个简单的问答这样写没问题，但需求一多就会碰到同样的几件事：多轮对话要自己维护消息列表，模型要返回 JSON 时要自己解析和重试，要让模型调用业务接口就得自己处理 Function Calling 的协议，换一家模型厂商又要改一遍请求格式。 LangChain4j 把这些重复工作封装成了 Java API。它不绑定某一家模型，OpenAI、Anthropic、Gemini、通义千问、DeepSeek、本地 Ollama 都通过同一套接口调用；向量数据库、Embedding 模型、记忆存储也一样。 这篇文章先不讲 RAG 和 Agent，只做三件事：  搞清楚 LangChain4j 有哪些模块、核心抽象是什么。 用 Maven 搭一个最小项目。 分别用 OpenAI、OpenAI 兼容接口和本地 Ollama 完成一次模型调用。  LangChain4j...</div></div></div></a><a class="pagination-related" href="/posts/20261125/" title="LangChain4j：ChatModel、消息类型、模型参数与多模态输入"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-25</div><div class="info-item-2">LangChain4j：ChatModel、消息类型、模型参数与多模态输入</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 2 篇。示例基于 LangChain4j 1.24.0，沿用第 1 篇的 Models.chatModel() 工厂。  前言上一篇用 model.chat(&quot;...&quot;) 跑通了第一次调用。这个方法用来演示足够了，但真实业务需要的东西要多一些：设定模型角色、带上历史消息、控制回复长度、统计 Token 成本、传图片给模型、处理限流和超时。 这些都属于 ChatModel 这一层。后面要讲的 AI Services、记忆、工具调用、RAG，底层最终都落到 ChatModel.chat(ChatRequest) 这一次调用上。这一层弄清楚了，后面遇到问题才知道往哪查。 模型是无状态的先记住一个前提：大模型接口本身不记得任何东西。每次调用，模型只能看到这一次请求里带过去的消息。 所以”多轮对话”的实际做法是，每一轮都把之前的消息原样带上： sequenceDiagram     participant App as 业务代码     participant LLM as 模型接口     App->>LLM:...</div></div></div></a><a class="pagination-related" href="/posts/20261127/" title="LangChain4j：ChatMemory、多用户会话与记忆持久化"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-27</div><div class="info-item-2">LangChain4j：ChatMemory、多用户会话与记忆持久化</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 4 篇。示例基于 LangChain4j 1.24.0，沿用第 3 篇的 AI Services 写法。  前言第 2 篇讲过，模型接口是无状态的，多轮对话要靠每次带上历史消息。当时是手动维护一个 List&lt;ChatMessage&gt;，放到真实系统里马上会遇到几个问题：  对话越来越长，Token 费用和响应时间跟着涨，最后超出模型的上下文窗口。 系统有很多用户，每个用户、每个会话的消息要分开存。 服务重启或者多实例部署时，内存里的消息会丢失或者对不上。  LangChain4j 用 ChatMemory 统一处理这些问题。这一篇按”单会话记忆、淘汰策略、多用户隔离、持久化”的顺序展开。 记忆不等于历史开始之前先区分两个概念，官方文档特意强调过：     历史（History） 记忆（Memory）    内容 用户和 AI 之间完整的、原样的所有消息 发给模型的那部分信息   用途 在界面上展示聊天记录、审计 让模型”记得”上下文   会不会变 只追加，不修改 会淘汰旧消息，可能被摘要或注入 RAG...</div></div></div></a><a class="pagination-related" href="/posts/20261128/" title="LangChain4j：流式响应、TokenStream 与 SSE 推送"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-28</div><div class="info-item-2">LangChain4j：流式响应、TokenStream 与 SSE 推送</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 5 篇。示例基于 LangChain4j 1.24.0，Web 部分使用 Spring Boot 3。  前言前面几篇的调用都是同步的：请求发出去，等模型把整段回复生成完再返回。模型生成速度大约每秒几十个 Token，一段 800 字的回答要等十几秒，用户面对的是一个一直转圈的界面。 ChatGPT 这类产品的做法是流式输出：模型每生成一小段就推给前端，用户在一两秒内就能看到第一个字。总耗时没有变，但等待感差别很大。 这一篇从底层到 Web 接口分三步讲：  低层 API：StreamingChatModel 加回调处理器。 AI Services：返回 TokenStream 或 Flux&lt;String&gt;。 Web 推送：用 SSE 把内容推给浏览器，处理断开、取消和超时。  同步和流式的区别sequenceDiagram     participant U as 浏览器     participant S as 后端     participant L as 模型     rect...</div></div></div></a><a class="pagination-related" href="/posts/20261129/" title="LangChain4j：Tools 工具调用、参数设计与执行安全"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="info-item-2">LangChain4j：Tools 工具调用、参数设计与执行安全</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 6 篇。示例基于 LangChain4j 1.24.0，沿用第 3 篇的 AI Services 写法。  前言前五篇的模型只会”说”：回答问题、抽取信息、流式输出。但业务系统里更常见的需求是让模型”做”：查订单状态、查库存、取消预约、创建工单。 模型本身不能访问你的数据库，也不能调用你的接口。Function Calling（工具调用）解决的就是这个问题：开发者把一组 Java 方法的名称、说明和参数告诉模型，模型在需要时返回一个”我想调用这个方法，参数是这些”的请求，由应用程序执行方法，再把结果交还给模型，模型据此组织最终回答。 这里有一个容易误解的点：模型从头到尾没有执行任何代码，它只是生成了一段结构化的调用请求。真正执行的是你的应用，所以执行的权限、校验和安全，完全由你的代码负责。这也是本篇后半部分重点讲的内容。 工具调用的完整时序sequenceDiagram     participant U as 用户     participant A as 应用（AI Service）     participant L as...</div></div></div></a><a class="pagination-related" href="/posts/20261130/" title="LangChain4j RAG 入门：文档加载、切分、Embedding 与向量检索"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-30</div><div class="info-item-2">LangChain4j RAG 入门：文档加载、切分、Embedding 与向量检索</div></div><div class="info-2"><div class="info-item-1"> 本文是 LangChain4j 学习专项 的第 7 篇。示例基于 LangChain4j 1.24.0，部分模块仍是 1.24.0-beta34，用 BOM 统一管理版本即可。  前言前六篇的模型只知道训练数据里的公开知识。用户问”我们公司的报销流程是什么””这份合同的违约条款怎么写”，模型要么答不上来，要么一本正经地编一个。 最直接的想法是把所有资料塞进提示词，但这行不通：资料动辄几十万字，超出上下文窗口；即使放得下，每次请求都带上全部内容，成本和延迟也不可接受。 RAG（Retrieval-Augmented Generation，检索增强生成）的思路是：不把整本书交给模型，只在提问时把最相关的几段摘出来交给它。 这一篇讲 RAG 的基础链路：文档加载、切分、向量化、存储、检索，以及怎么接进 AI Services。查询改写、多路检索、重排序和效果评估放到第 8 篇。 RAG 的两个阶段flowchart LR     subgraph 索引阶段[索引阶段：离线，提前做好]         D[文档] --> L[加载与解析]         L -->...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="gitalk-container"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Junly</div><div class="author-info-description">一个蹒跚学步的AI开发者</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">154</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">294</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/wujunbiao1002"><i class="fab fa-github"></i><span>GitHub</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">一个蹒跚学步的AI开发者</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%89%8D%E8%A8%80"><span class="toc-number">1.</span> <span class="toc-text">前言</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#AI-Services-%E6%98%AF%E6%80%8E%E4%B9%88%E5%B7%A5%E4%BD%9C%E7%9A%84"><span class="toc-number">2.</span> <span class="toc-text">AI Services 是怎么工作的</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%88%9B%E5%BB%BA-AI-Service"><span class="toc-number">3.</span> <span class="toc-text">创建 AI Service</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%8F%90%E7%A4%BA%E8%AF%8D%EF%BC%9A-SystemMessage-%E4%B8%8E-UserMessage"><span class="toc-number">4.</span> <span class="toc-text">提示词：@SystemMessage 与 @UserMessage</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%B3%BB%E7%BB%9F%E6%B6%88%E6%81%AF"><span class="toc-number">4.1.</span> <span class="toc-text">系统消息</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%94%A8%E6%88%B7%E6%B6%88%E6%81%AF%E4%B8%8E%E6%A8%A1%E6%9D%BF%E5%8F%98%E9%87%8F"><span class="toc-number">4.2.</span> <span class="toc-text">用户消息与模板变量</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%8F%90%E7%A4%BA%E8%AF%8D%E6%A8%A1%E6%9D%BF%E7%9A%84%E7%8B%AC%E7%AB%8B%E7%94%A8%E6%B3%95"><span class="toc-number">4.3.</span> <span class="toc-text">提示词模板的独立用法</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E8%BF%94%E5%9B%9E%E7%B1%BB%E5%9E%8B"><span class="toc-number">5.</span> <span class="toc-text">返回类型</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E7%BB%93%E6%9E%84%E5%8C%96%E8%BE%93%E5%87%BA"><span class="toc-number">6.</span> <span class="toc-text">结构化输出</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BB%8E%E6%96%87%E6%9C%AC%E9%87%8C%E6%8A%BD%E5%8F%96%E5%AF%B9%E8%B1%A1"><span class="toc-number">6.1.</span> <span class="toc-text">从文本里抽取对象</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%88%86%E7%B1%BB%E3%80%81%E5%88%A4%E6%96%AD%E4%B8%8E%E5%88%97%E8%A1%A8"><span class="toc-number">6.2.</span> <span class="toc-text">分类、判断与列表</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E7%A7%8D%E5%AE%9E%E7%8E%B0%E6%96%B9%E5%BC%8F%E4%B8%8E-JSON-Schema"><span class="toc-number">6.3.</span> <span class="toc-text">三种实现方式与 JSON Schema</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BD%8E%E5%B1%82-API-%E7%9A%84%E5%86%99%E6%B3%95"><span class="toc-number">6.4.</span> <span class="toc-text">低层 API 的写法</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#Result%EF%BC%9A%E6%8B%BF%E5%88%B0%E5%85%83%E6%95%B0%E6%8D%AE"><span class="toc-number">7.</span> <span class="toc-text">Result：拿到元数据</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA%E5%AE%8C%E6%95%B4%E7%9A%84%E4%BE%8B%E5%AD%90%EF%BC%9A%E5%B7%A5%E5%8D%95%E5%8A%A9%E6%89%8B"><span class="toc-number">8.</span> <span class="toc-text">一个完整的例子：工单助手</span></a></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-number">9.</span> <span class="toc-text">常见问题</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%94%E5%9B%9E-POJO-%E6%97%B6%E6%8A%A5-JSON-%E8%A7%A3%E6%9E%90%E9%94%99%E8%AF%AF"><span class="toc-number">9.1.</span> <span class="toc-text">返回 POJO 时报 JSON 解析错误</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%AD%97%E6%AE%B5%E6%80%BB%E6%98%AF-null"><span class="toc-number">9.2.</span> <span class="toc-text">字段总是 null</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A8%A1%E5%9E%8B%E7%BC%96%E9%80%A0%E4%BA%86%E5%8E%9F%E6%96%87%E6%B2%A1%E6%9C%89%E7%9A%84%E4%BF%A1%E6%81%AF"><span class="toc-number">9.3.</span> <span class="toc-text">模型编造了原文没有的信息</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A8%A1%E6%9D%BF%E5%8F%98%E9%87%8F%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%9B%BF%E6%8D%A2"><span class="toc-number">9.4.</span> <span class="toc-text">模板变量没有被替换</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA%E6%8E%A5%E5%8F%A3%E9%87%8C%E6%94%BE%E5%A4%9A%E5%B0%91%E6%96%B9%E6%B3%95%E5%90%88%E9%80%82"><span class="toc-number">9.5.</span> <span class="toc-text">一个接口里放多少方法合适</span></a></li></ol></li><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%80%BB%E7%BB%93"><span class="toc-number">10.</span> <span class="toc-text">总结</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261205/" title="LangChain4j 综合实战：企业知识库问答助手">LangChain4j 综合实战：企业知识库问答助手</a><time datetime="2026-12-05T02:00:00.000Z" title="发表于 2026-12-05 10:00:00">2026-12-05</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261204/" title="LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试">LangChain4j Spring Boot 集成：Starter、Guardrails、可观测性与测试</a><time datetime="2026-12-04T02:00:00.000Z" title="发表于 2026-12-04 10:00:00">2026-12-04</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261203/" title="LangChain4j：Agentic 工作流、多 Agent 编排与人工介入">LangChain4j：Agentic 工作流、多 Agent 编排与人工介入</a><time datetime="2026-12-03T02:00:00.000Z" title="发表于 2026-12-03 10:00:00">2026-12-03</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261202/" title="LangChain4j：MCP 客户端接入与外部工具集成">LangChain4j：MCP 客户端接入与外部工具集成</a><time datetime="2026-12-02T02:00:00.000Z" title="发表于 2026-12-02 10:00:00">2026-12-02</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261201/" title="LangChain4j RAG 进阶：查询改写、多路检索、重排序与效果评估">LangChain4j RAG 进阶：查询改写、多路检索、重排序与效果评估</a><time datetime="2026-12-01T02:00:00.000Z" title="发表于 2026-12-01 10:00:00">2026-12-01</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2019 - 2026 By Junly</div><div class="footer_custom_text">Hi, welcome to my <a href="https://junly.top/">blog</a>!</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const preMermaidEle = document.querySelectorAll('#article-container pre.mermaid')
+    const codeMermaidEle = document.querySelectorAll('#article-container pre > code.mermaid')
+    if (preMermaidEle.length === 0 && codeMermaidEle.length === 0) return
+
+    preMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.replaceWith(newEle)
+    })
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(function() {
+  const abcjsInit = function() {
+    const abcjsFn = function() {
+      setTimeout(function() {
+        const sheets = document.querySelectorAll(".abc-music-sheet")
+        for (let i = 0; i < sheets.length; i++) {
+          const ele = sheets[i]
+          if (ele.children.length > 0) continue
+
+          // Parse parameters from data-params attribute
+          let params = {}
+          const dp = ele.getAttribute("data-params")
+          if (dp) {
+            try {
+              params = JSON.parse(dp)
+            } catch (e) {
+              console.error("Failed to parse data-params:", e)
+            }
+          }
+
+          // Merge parsed parameters with the responsive option
+          // Ensures params content appears before responsive
+          const options = { ...params, responsive: "resize" }
+
+          // Render the music score using ABCJS.renderAbc
+          ABCJS.renderAbc(ele, ele.innerHTML, options)
+        }
+      }, 100)
+    }
+
+    if (typeof ABCJS === "object") {
+      abcjsFn()
+    } else {
+      btf.getScript("https://cdn.jsdelivr.net/npm/abcjs/dist/abcjs-basic-min.min.js").then(abcjsFn)
+    }
+  }
+
+  if (window.pjax) {
+    abcjsInit()
+  } else {
+    window.addEventListener("load", abcjsInit)
+  }
+
+  btf.addGlobalFn("encrypt", abcjsInit, "abcjs")
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const commentCount = n => {
+    const isCommentCount = document.querySelector('#post-meta .gitalk-comment-count')
+    if (isCommentCount) {
+      isCommentCount.textContent= n
+    }
+  }
+
+  const initGitalk = (el, path) => {
+    if (isShuoshuo) {
+      window.shuoshuoComment.destroyGitalk = () => {
+        if (el.children.length) {
+          el.innerHTML = ''
+          el.classList.add('no-comment')
+        }
+      }
+    }
+
+    const gitalk = new Gitalk({
+      clientID: 'Ov23lidcX9iD6jBEI5L7',
+      clientSecret: '016b550ae68c0cb214b229032d9c4525642ae8f4',
+      repo: 'wujunbiao1002.github.io',
+      owner: 'wujunbiao1002',
+      admin: ['wujunbiao1002'],
+      updateCountCallback: commentCount,
+      ...option,
+      id: isShuoshuo ? path : (option && option.id) || '07e7160c512dc16062d1dde244c2156b'
+    })
+
+    gitalk.render('gitalk-container')
+  }
+
+  const loadGitalk = async(el, path) => {
+    if (typeof Gitalk === 'function') initGitalk(el, path)
+    else {
+      await btf.getCSS('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.css')
+      await btf.getScript('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.js')
+      initGitalk(el, path)
+    }
+  }
+
+  if (isShuoshuo) {
+    'Gitalk' === 'Gitalk'
+      ? window.shuoshuoComment = { loadComment: loadGitalk }
+      : window.loadOtherComment = loadGitalk
+    return
+  }
+
+  if ('Gitalk' === 'Gitalk' || !true) {
+    if (true) btf.loadComment(document.getElementById('gitalk-container'), loadGitalk)
+    else loadGitalk()
+  } else {
+    window.loadOtherComment = loadGitalk
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js"></script></div></div></body></html>
