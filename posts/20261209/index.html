@@ -1,0 +1,409 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>Electron + Vue 3 + TypeScript 项目实战 | Junly博客</title><meta name="author" content="Junly"><meta name="copyright" content="Junly"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="把最小窗口迁移到 Vue 3 编辑器，让 preload 的类型约定贯穿开发和打包预览。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Electron + Vue 3 + TypeScript 项目实战">
+<meta property="og:url" content="https://junly.top/posts/20261209/index.html">
+<meta property="og:site_name" content="Junly博客">
+<meta property="og:description" content="把最小窗口迁移到 Vue 3 编辑器，让 preload 的类型约定贯穿开发和打包预览。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://junly.top/assets/images/profile-photo.jpg">
+<meta property="article:published_time" content="2026-12-09T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T09:22:05.366Z">
+<meta property="article:author" content="Junly">
+<meta property="article:tag" content="Vue">
+<meta property="article:tag" content="Electron">
+<meta property="article:tag" content="TypeScript">
+<meta property="article:tag" content="Vite">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://junly.top/assets/images/profile-photo.jpg"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Electron + Vue 3 + TypeScript 项目实战",
+  "url": "https://junly.top/posts/20261209/",
+  "image": "https://junly.top/assets/images/profile-photo.jpg",
+  "datePublished": "2026-12-09T02:00:00.000Z",
+  "dateModified": "2026-12-08T09:22:05.366Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Junly",
+      "url": "https://junly.top/"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/assets/images/profile-photo.jpg"><link rel="canonical" href="https://junly.top/posts/20261209/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":true,"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '天',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: {"limitCount":150,"languages":{"author":"作者: Junly","link":"链接: ","source":"来源: Junly博客","info":"著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。"}},
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"bottom-left"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: true,
+  percent: {
+    toc: true,
+    rightside: true,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'Electron + Vue 3 + TypeScript 项目实战',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="baidu-site-verification" content="codeva-k0d9ZIw7DO" /><meta name="google-site-verification" content="9jnsxUENtiLH24T-HrkqgEhI0w4Q60Aiev---QPXpoA" /><meta name="msvalidate.01" content="DBE48F0A8E8F0237EFF7A607846D2413" /><link rel="stylesheet" href="/assets/css/movies.css?1"><link rel="stylesheet" href="/assets/css/home.css?28"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">165</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">313</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li><li><a class="site-page child" href="/electron/"><i class="fa-fw fas fa-desktop"></i><span> Electron</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Junly博客</span></a><a class="nav-page-title" href="/"><span class="site-name">Electron + Vue 3 + TypeScript 项目实战</span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li><li><a class="site-page child" href="/electron/"><i class="fa-fw fas fa-desktop"></i><span> Electron</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">Electron + Vue 3 + TypeScript 项目实战</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-09T02:00:00.000Z" title="发表于 2026-12-09 10:00:00">2026-12-09</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-08T09:22:05.366Z" title="更新于 2026-12-08 17:22:05">2026-12-08</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%89%8D%E7%AB%AF/">前端</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">1.6k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>6分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><blockquote>
+<p>本文是 <a href="/electron/">Electron 桌面开发专项</a> 第 04 篇。</p>
+</blockquote>
+<h2 id="一、背景介绍"><a href="#一、背景介绍" class="headerlink" title="一、背景介绍"></a>一、背景介绍</h2><p>现在把编辑器换成 Vue。另开一个目录，不要把 Vite 配置塞进第 02 篇的最小项目。<code>electron-vite</code> 编译三个入口：主进程、preload 和页面。只有页面需要 Vue，只有主进程需要文件系统。</p>
+<p>迁移目标只看一件事：原型和 Vue 两个窗口输入 <code>A🙂</code> 后都得到 2。</p>
+<h2 id="二、技术原理"><a href="#二、技术原理" class="headerlink" title="二、技术原理"></a>二、技术原理</h2><p>开发时 <code>electron-vite</code> 给页面一个本地开发 URL；构建后主进程加载 <code>out/renderer/index.html</code>。两种模式共用同一 preload 和 IPC 契约。</p>
+<table>
+<thead>
+<tr>
+<th>原型位置</th>
+<th>新工程位置</th>
+<th>迁移时保留什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>main.cjs</code></td>
+<td><code>src/main/index.ts</code></td>
+<td>计数 handler 和来源校验；建窗、开发 URL 由新模板负责</td>
+</tr>
+<tr>
+<td><code>preload.cjs</code></td>
+<td><code>src/preload/index.ts</code></td>
+<td>只暴露 <code>desk.count</code>，不带入通用 IPC 接口</td>
+</tr>
+<tr>
+<td><code>index.html</code>、<code>ui.js</code></td>
+<td><code>src/renderer/index.html</code>、<code>src/renderer/src/App.vue</code></td>
+<td>HTML 留作入口，按钮、文本框和状态改成组件</td>
+</tr>
+</tbody></table>
+<h2 id="三、环境准备"><a href="#三、环境准备" class="headerlink" title="三、环境准备"></a>三、环境准备</h2><p>准备 Node.js 22.12+ 或 24 LTS。想使用配套工程时，解压后执行 <code>npm install</code> 即可，<strong>无需再建模板</strong>。若从空目录跟做，使用下面的 Vue + TS 模板，updater 选否。</p>
+<p>先留着旧目录作对照：同一输入在旧窗口返回 2，新窗口也要返回 2。不要一边迁移一边加读写文件，否则失败时很难判定是工程拆分有误，还是新功能本身没写对。以下命令在旧目录的<strong>同级</strong>执行。</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">npm create @quick-start/electron@latest draft-studio -- --template vue-ts</span><br><span class="line"><span class="built_in">cd</span> draft-studio</span><br><span class="line">npm install</span><br></pre></td></tr></table></figure>
+
+<h2 id="四、项目结构"><a href="#四、项目结构" class="headerlink" title="四、项目结构"></a>四、项目结构</h2><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">draft-studio/</span><br><span class="line">├─ electron.vite.config.ts  # 三个构建目标</span><br><span class="line">├─ src/main/index.ts        # 加载开发 URL 或生产 HTML</span><br><span class="line">├─ src/preload/index.ts     # 运行时桥</span><br><span class="line">├─ src/renderer/src/desk.d.ts # Window.desk 类型声明</span><br><span class="line">└─ src/renderer/</span><br><span class="line">   ├─ index.html            # HTML 入口</span><br><span class="line">   └─ src/App.vue           # 编辑器组件</span><br></pre></td></tr></table></figure>
+
+<p><a href="/assets/examples/electron/draft-studio.zip">下载配套源码</a>：解压后选择 <code>04-vue/</code>。包内还提供第 06、10 篇的完整版本，三个目录分别安装和启动，不要合并覆盖。</p>
+<h2 id="五、功能实现"><a href="#五、功能实现" class="headerlink" title="五、功能实现"></a>五、功能实现</h2><h3 id="主进程：完整替换-src-main-index-ts"><a href="#主进程：完整替换-src-main-index-ts" class="headerlink" title="主进程：完整替换 src/main/index.ts"></a>主进程：完整替换 <code>src/main/index.ts</code></h3><p>示例使用 CommonJS 构建输出，preload 文件是 <code>out/preload/index.js</code>。若自有模板使用 <code>.mjs</code> 或 <code>.cjs</code>，以实际构建产物为准。只在模块顶层注册一次 handler。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; app, <span class="title class_">BrowserWindow</span>, ipcMain, <span class="keyword">type</span> <span class="title class_">IpcMainInvokeEvent</span> &#125; <span class="keyword">from</span> <span class="string">&#x27;electron&#x27;</span></span><br><span class="line"><span class="keyword">import</span> &#123; pathToFileURL &#125; <span class="keyword">from</span> <span class="string">&#x27;node:url&#x27;</span></span><br><span class="line"><span class="keyword">import</span> &#123; join &#125; <span class="keyword">from</span> <span class="string">&#x27;node:path&#x27;</span></span><br><span class="line"><span class="keyword">let</span> <span class="attr">editor</span>: <span class="title class_">BrowserWindow</span> | <span class="literal">undefined</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">assertEditor</span>(<span class="params"><span class="attr">e</span>: <span class="title class_">IpcMainInvokeEvent</span></span>) &#123;</span><br><span class="line">  <span class="keyword">const</span> dev = !app.<span class="property">isPackaged</span> &amp;&amp; process.<span class="property">env</span>.<span class="property">ELECTRON_RENDERER_URL</span></span><br><span class="line">  <span class="keyword">const</span> expected = dev ? <span class="keyword">new</span> <span class="title function_">URL</span>(dev).<span class="property">href</span> : <span class="title function_">pathToFileURL</span>(<span class="title function_">join</span>(__dirname, <span class="string">&#x27;../renderer/index.html&#x27;</span>)).<span class="property">href</span></span><br><span class="line">  <span class="keyword">const</span> f = e.<span class="property">senderFrame</span></span><br><span class="line">  <span class="keyword">if</span> (!editor || editor.<span class="title function_">isDestroyed</span>() || e.<span class="property">sender</span> !== editor.<span class="property">webContents</span> || !f ||</span><br><span class="line">      f !== e.<span class="property">sender</span>.<span class="property">mainFrame</span> || f.<span class="property">url</span> !== expected) <span class="keyword">throw</span> <span class="title class_">Error</span>(<span class="string">&#x27;不是编辑窗口&#x27;</span>)</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">function</span> <span class="title function_">checkText</span>(<span class="params"><span class="attr">text</span>: <span class="built_in">unknown</span></span>): asserts text is <span class="built_in">string</span> &#123;</span><br><span class="line">  <span class="keyword">if</span> (<span class="keyword">typeof</span> text !== <span class="string">&#x27;string&#x27;</span> || text.<span class="property">length</span> &gt; <span class="number">16000</span>) <span class="keyword">throw</span> <span class="title class_">Error</span>(<span class="string">&#x27;草稿最多 16000 个 UTF-16 单元&#x27;</span>)</span><br><span class="line">&#125;</span><br><span class="line">ipcMain.<span class="title function_">handle</span>(<span class="string">&#x27;draft:count&#x27;</span>, <span class="function">(<span class="params">e, text</span>) =&gt;</span> &#123;</span><br><span class="line">  <span class="title function_">assertEditor</span>(e); <span class="title function_">checkText</span>(text)</span><br><span class="line">  <span class="keyword">return</span> <span class="title class_">Array</span>.<span class="title function_">from</span>(text).<span class="property">length</span></span><br><span class="line">&#125;)</span><br><span class="line"><span class="keyword">function</span> <span class="title function_">createWindow</span>(<span class="params"></span>) &#123;</span><br><span class="line">  <span class="keyword">const</span> mainWindow = <span class="keyword">new</span> <span class="title class_">BrowserWindow</span>(&#123; <span class="attr">width</span>: <span class="number">840</span>, <span class="attr">height</span>: <span class="number">580</span>, <span class="attr">webPreferences</span>: &#123;</span><br><span class="line">    <span class="attr">preload</span>: <span class="title function_">join</span>(__dirname, <span class="string">&#x27;../preload/index.js&#x27;</span>), <span class="attr">sandbox</span>: <span class="literal">true</span>,</span><br><span class="line">    <span class="attr">nodeIntegration</span>: <span class="literal">false</span>, <span class="attr">contextIsolation</span>: <span class="literal">true</span></span><br><span class="line">  &#125; &#125;)</span><br><span class="line">  editor = mainWindow</span><br><span class="line">  mainWindow.<span class="property">webContents</span>.<span class="title function_">on</span>(<span class="string">&#x27;will-navigate&#x27;</span>, <span class="function"><span class="params">e</span> =&gt;</span> e.<span class="title function_">preventDefault</span>())</span><br><span class="line">  mainWindow.<span class="property">webContents</span>.<span class="title function_">setWindowOpenHandler</span>(<span class="function">() =&gt;</span> (&#123; <span class="attr">action</span>: <span class="string">&#x27;deny&#x27;</span> &#125;))</span><br><span class="line">  mainWindow.<span class="title function_">once</span>(<span class="string">&#x27;closed&#x27;</span>, <span class="function">() =&gt;</span> &#123; editor = <span class="literal">undefined</span> &#125;)</span><br><span class="line">  <span class="keyword">const</span> dev = !app.<span class="property">isPackaged</span> &amp;&amp; process.<span class="property">env</span>.<span class="property">ELECTRON_RENDERER_URL</span></span><br><span class="line">  <span class="keyword">if</span> (dev) <span class="built_in">void</span> mainWindow.<span class="title function_">loadURL</span>(dev).<span class="title function_">catch</span>(<span class="variable language_">console</span>.<span class="property">error</span>)</span><br><span class="line">  <span class="keyword">else</span> <span class="built_in">void</span> mainWindow.<span class="title function_">loadFile</span>(<span class="title function_">join</span>(__dirname, <span class="string">&#x27;../renderer/index.html&#x27;</span>)).<span class="title function_">catch</span>(<span class="variable language_">console</span>.<span class="property">error</span>)</span><br><span class="line">&#125;</span><br><span class="line">app.<span class="title function_">whenReady</span>().<span class="title function_">then</span>(<span class="function">() =&gt;</span> &#123;</span><br><span class="line">  <span class="title function_">createWindow</span>()</span><br><span class="line">  app.<span class="title function_">on</span>(<span class="string">&#x27;activate&#x27;</span>, <span class="function">() =&gt;</span> &#123; <span class="keyword">if</span> (editor) &#123; editor.<span class="title function_">show</span>(); editor.<span class="title function_">focus</span>() &#125; <span class="keyword">else</span> <span class="title function_">createWindow</span>() &#125;)</span><br><span class="line">&#125;)</span><br><span class="line">app.<span class="title function_">on</span>(<span class="string">&#x27;window-all-closed&#x27;</span>, <span class="function">() =&gt;</span> &#123; <span class="keyword">if</span> (process.<span class="property">platform</span> !== <span class="string">&#x27;darwin&#x27;</span>) app.<span class="title function_">quit</span>() &#125;)</span><br></pre></td></tr></table></figure>
+
+<h3 id="preload-与-Vue：把接口接到真实按钮"><a href="#preload-与-Vue：把接口接到真实按钮" class="headerlink" title="preload 与 Vue：把接口接到真实按钮"></a>preload 与 Vue：把接口接到真实按钮</h3><p>在自建模板里移除仍引用 <code>window.electron</code> 的演示组件，再用以下内容替换 <code>src/preload/index.ts</code>，类型声明留在 <code>src/renderer/src/desk.d.ts</code>（确保渲染端 tsconfig 包含它）：</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; contextBridge, ipcRenderer &#125; <span class="keyword">from</span> <span class="string">&#x27;electron&#x27;</span></span><br><span class="line"><span class="keyword">const</span> desk = &#123; <span class="attr">count</span>: (<span class="attr">text</span>: <span class="built_in">string</span>): <span class="title class_">Promise</span>&lt;<span class="built_in">number</span>&gt; =&gt; ipcRenderer.<span class="title function_">invoke</span>(<span class="string">&#x27;draft:count&#x27;</span>, text) &#125;</span><br><span class="line">contextBridge.<span class="title function_">exposeInMainWorld</span>(<span class="string">&#x27;desk&#x27;</span>, desk)</span><br><span class="line"><span class="keyword">export</span> <span class="keyword">type</span> <span class="title class_">Desk</span> = <span class="keyword">typeof</span> desk</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// src/renderer/src/desk.d.ts</span></span><br><span class="line"><span class="keyword">import</span> <span class="keyword">type</span> &#123; <span class="title class_">Desk</span> &#125; <span class="keyword">from</span> <span class="string">&#x27;../../preload/index&#x27;</span></span><br><span class="line"><span class="keyword">declare</span> <span class="variable language_">global</span> &#123; <span class="keyword">interface</span> <span class="title class_">Window</span> &#123; <span class="attr">desk</span>: <span class="title class_">Desk</span> &#125; &#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>src/renderer/src/App.vue</code> 换成一个不依赖模板演示组件的编辑器：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">&lt;script setup lang=&quot;ts&quot;&gt;</span><br><span class="line">import &#123; ref &#125; from &#x27;vue&#x27;</span><br><span class="line">const draft = ref(&#x27;&#x27;), status = ref(&#x27;&#x27;)</span><br><span class="line">async function count() &#123;</span><br><span class="line">  try &#123; status.value = `共 $&#123;await window.desk.count(draft.value)&#125; 个码点` &#125;</span><br><span class="line">  catch &#123; status.value = &#x27;计数失败，请检查输入长度和窗口来源&#x27; &#125;</span><br><span class="line">&#125;</span><br><span class="line">&lt;/script&gt;</span><br><span class="line">&lt;template&gt;</span><br><span class="line">  &lt;label&gt;当前草稿 &lt;textarea v-model=&quot;draft&quot; maxlength=&quot;16000&quot; /&gt;&lt;/label&gt;</span><br><span class="line">  &lt;button @click=&quot;count&quot;&gt;计数&lt;/button&gt;&lt;output v-text=&quot;status&quot; /&gt;</span><br><span class="line">&lt;/template&gt;</span><br></pre></td></tr></table></figure>
+
+<p>先运行模板的 <code>npm run typecheck</code>。<code>Window.desk</code> 的声明让编辑器能查出方法名拼错；主进程的 <code>checkText</code> 负责运行时收到的值，两者不能互相替代。</p>
+<h2 id="六、运行测试"><a href="#六、运行测试" class="headerlink" title="六、运行测试"></a>六、运行测试</h2><ol>
+<li><strong>开发窗口</strong>：<code>npm run dev</code>，在 Electron 窗口而不是浏览器里输入 <code>A🙂</code>。如果页面显示、按钮却失败，分别检查 <code>typeof window.desk?.count</code> 和启动终端的 handler 注册；TypeScript 编译通过不能证明 preload 文件真的被加载。</li>
+<li><strong>生产预览</strong>：退出开发进程，执行 <code>npm run build</code>，用 <code>npm start</code> 打开同一份测试文本。开发期页面来自本机服务，生产预览来自 <code>out/renderer/index.html</code>。若只在后者失败，先比 <code>loadFile</code> 与校验使用的路径；不要在安装版写死开发端口。</li>
+</ol>
+<p><strong>实测</strong>：Windows x64、Node.js 24.14.0、Electron 41.10.7。在开发窗口调用 <code>window.desk.count(&quot;A🙂&quot;)</code> 得到 <code>2</code>；关闭开发服务器，在构建后的窗口点击计数显示「共 2 个码点」。</p>
+<h2 id="七、常见问题"><a href="#七、常见问题" class="headerlink" title="七、常见问题"></a>七、常见问题</h2><table>
+<thead>
+<tr>
+<th>问题现象</th>
+<th>原因分析</th>
+<th>解决方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>看到 Vue 页面，点击却报错</td>
+<td>preload 未加载或运行在浏览器标签页</td>
+<td>从 Electron 窗口检查 <code>typeof window.desk?.count</code>；比对窗口配置与 <code>out/preload/</code> 文件名。</td>
+</tr>
+<tr>
+<td>开发正常，构建后白屏</td>
+<td>生产入口或资源路径仍指向源码&#x2F;开发服务器</td>
+<td>退出开发进程，逐项核对 <code>package.json.main</code> 和 <code>out/renderer/index.html</code>。</td>
+</tr>
+<tr>
+<td>类型检查说 <code>desk</code> 不存在</td>
+<td>渲染器 tsconfig 未包含声明文件</td>
+<td>把 <code>src/renderer/src/desk.d.ts</code> 加入渲染器的 include，重新运行 <code>npm run typecheck</code>。</td>
+</tr>
+</tbody></table>
+<h2 id="八、总结"><a href="#八、总结" class="headerlink" title="八、总结"></a>八、总结</h2><p>两边都得到 2，迁移才结束。此后第 05–10 篇都修改 <strong><code>draft-studio</code></strong>，不用再维护两个项目。下一步不是再换页面框架，而是决定用户点叉时这个窗口到底该不该消失。</p>
+<p>参考：<a target="_blank" rel="noopener" href="https://electron-vite.org/guide/">electron-vite 入门与项目模板</a>、<a target="_blank" rel="noopener" href="https://vuejs.org/guide/typescript/composition-api.html">Vue 与 TypeScript</a>。</p>
+<hr>
+<p>上一篇：<a href="/posts/20261208/">03｜Electron 主进程、渲染进程与 IPC 通信</a> · <a href="/electron/">专项目录</a> · 下一篇：<a href="/posts/20261210/">05｜Electron 系统托盘、开机启动与窗口管理</a></p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://junly.top">Junly</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://junly.top/posts/20261209/">https://junly.top/posts/20261209/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://junly.top" target="_blank">Junly博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Vue/">Vue</a><a class="post-meta__tags" href="/tags/Electron/">Electron</a><a class="post-meta__tags" href="/tags/TypeScript/">TypeScript</a><a class="post-meta__tags" href="/tags/Vite/">Vite</a></div><div class="post-share"><div class="social-share" data-image="/assets/images/profile-photo.jpg" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><div class="post-reward"><div class="reward-button"><i class="fas fa-qrcode"></i>赞助</div><div class="reward-main"><ul class="reward-all"><li class="reward-item"><a href="/assets/images/pay/wechat.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/wechat.jpg" alt="微信"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="/assets/images/pay/alipay.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/alipay.jpg" alt="支付宝"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/posts/20261208/" title="Electron 主进程、渲染进程与 IPC 通信"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">Electron 主进程、渲染进程与 IPC 通信</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 03 篇。  一、背景介绍在第 02 篇的文本框旁加一个字数按钮。计数本来完全可以在页面做，这次故意绕过主进程再回来：返回值小，看得清请求走到哪儿，也不需要先碰磁盘。 二、技术原理页面调用 window.desk.count(text)，桥接层固定发往 draft:count，主进程检查来源、类型和长度，只返回一个整数。这里刻意用了两种长度：text.length 限制输入占用的 UTF-16 单元数，Array.from(text).length 统计码点数。界面因此写“码点数”而不写“用户看到的字数”。例如 A🙂 占 3 个 UTF-16 单元，结果却是 2；带组合符号的字形还可能由多个码点组成。 为什么不把频道名当参数传给 count？一旦页面可以选择频道，新增一个文件写入 handler 就等于无意中给所有页面扩了权。固定频道并不是为了少打一行代码，而是让主进程能逐个回答“谁能用它、传什么、得到什么”。 三、环境准备完成第 02 篇的最小项目，保留同一版 Electron。先在 draft-desk 执行 npm...</div></div></div></a><a class="pagination-related" href="/posts/20261210/" title="Electron 系统托盘、开机启动与窗口管理"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">Electron 系统托盘、开机启动与窗口管理</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 05 篇。  一、背景介绍点窗口右上角的叉，草稿仍在后台；点托盘里的“退出”，进程必须消失。若两个动作都走 hide()，用户连安装更新都退不出去。把“窗口是否可见”和“应用是否正在退出”分开处理。 二、技术原理本篇在 draft-studio 的主进程上动手，不改 Vue。沿用编辑器里的「周五交付安装包」作为观察标记：从托盘回来还能看见它，是因为同一个窗口仍然存在，不是因为保存过。 stateDiagram-v2     [*] --> Visible: 创建编辑器     Visible --> Hidden: 托盘可用时点叉     Hidden --> Visible: 从托盘恢复     Visible --> Quitting: 选择退出     Hidden --> Quitting: 选择退出     Quitting --> [*]: 允许关闭  close 给应用一次阻止关闭的机会，closed 表示窗口已销毁。把 hide() 放在后者就晚了。反过来，给每一次 close 都无条件...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/posts/20261215/" title="Electron 实战：开发跨平台 AI 桌面客户端"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">Electron 实战：开发跨平台 AI 桌面客户端</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 10 篇。  一、背景介绍给草稿台加一个“询问本机模型”按钮：用户写下一段文字，点击后看到回答。保存草稿不该依赖模型在线，提问也不该把磁盘上整份历史记录悄悄发过去。这个小客户端只发送当前输入，只做单轮问答，不运行模型生成的命令。 打开 draft-studio，确认 A🙂 能计数、点击保存后能跨重启读回，且安装版不依赖开发服务器。本篇只新增 chat:ask、一个按钮和回答区域。进程校验沿用第 04 篇，文件格式沿用第 06 篇；模型回答不写入 current.json。如果草稿本来就不能恢复，先修复它，再排查模型。 留一道贯穿整篇的验收题：输入“周五交付安装包。请改写为待办事项”，点击提问，然后把草稿末尾改为“给测试组”。预期回答针对点击时的旧快照，编辑框保留新增内容，保存按钮照常可用。这个场景比“模型说了你好”更能证明前面九篇拼成的是同一个应用。 二、技术原理保存调用 draft:save，提问调用 chat:ask。它们的错误、状态和返回值各自独立。渲染器只看两个窄接口，不知道磁盘路径和模型服务地址。 flowchart...</div></div></div></a><a class="pagination-related" href="/posts/time-atlas/" title="时光星图 Time Atlas：把本地照片变成一片可以探索的 3D 记忆星河"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-07-23</div><div class="info-item-2">时光星图 Time Atlas：把本地照片变成一片可以探索的 3D 记忆星河</div></div><div class="info-2"><div class="info-item-1">前言相册工具通常会把照片排成时间线、瀑布流或文件夹列表。这样的方式足够高效，但总觉得少了一点“重新进入那段记忆”的仪式感。 时光星图 Time Atlas 想做的是另一种体验：把本地照片目录变成一片可以探索的 3D 记忆星河。一个文件夹是一座星系，一张照片是一颗星辰，用户可以在星图全貌、焦点航行、星系内部和照片浏览之间层层进入，把一次旅行、一个纪念日、一段日常重新展开。  访问地址：https://junly.top/time-atlas   它解决什么问题时光星图不是为了替代系统相册，也不是为了做云端照片管理。它更像一个专注“沉浸式回看”的本地记忆浏览器。 它适合这些场景：  想把旅行、纪念日、家庭日常等照片按主题重新组织。 想在大屏、投影或触控设备上用更有氛围的方式展示照片。 想体验摄像头手势浏览照片，但又不希望照片上传到服务器。 想把文件夹里的照片快速变成一个可演示、可分享思路的 3D 互动页面。  核心设计原则很简单：照片留在本地，交互变得更有空间感。 核心功能1....</div></div></div></a><a class="pagination-related" href="/posts/20261206/" title="Electron 是什么？架构原理与应用场景"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="info-item-2">Electron 是什么？架构原理与应用场景</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 01 篇。还在选框架？先读第 00 篇：Electron 的优缺点与桌面开发路线对比。  一、背景介绍假设你带着笔记本去没有外网的会议室。会上记下「周五交付安装包」，点叉让出屏幕，散会后从托盘找回这行字。回家装了新版，再打开时这行字也不能消失。三次“找回来”，其实是三个不同的技术要求：能离线启动、能恢复窗口、能跨版本保留用户数据。 这就是本系列要做的 Draft Studio 草稿台。如果只要输入一行字，一个静态网页就够了；当需求包括登录后启动、退到系统托盘、用安装包交付时，才值得引入桌面运行时。本篇不装依赖。读完应当能回答两个问题：为什么选 Electron？这行字从输入到保存，先后归谁管？ 二、技术原理用责任边界解释进程   部件 在草稿台里做什么 不应该知道什么    渲染页面 记录输入、显示“未保存”、把按钮置灰 操作系统用户目录、安装包路径   preload 把页面可调用的方法缩小到 count、save 等具体动作 Vue...</div></div></div></a><a class="pagination-related" href="/posts/20261208/" title="Electron 主进程、渲染进程与 IPC 通信"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">Electron 主进程、渲染进程与 IPC 通信</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 03 篇。  一、背景介绍在第 02 篇的文本框旁加一个字数按钮。计数本来完全可以在页面做，这次故意绕过主进程再回来：返回值小，看得清请求走到哪儿，也不需要先碰磁盘。 二、技术原理页面调用 window.desk.count(text)，桥接层固定发往 draft:count，主进程检查来源、类型和长度，只返回一个整数。这里刻意用了两种长度：text.length 限制输入占用的 UTF-16 单元数，Array.from(text).length 统计码点数。界面因此写“码点数”而不写“用户看到的字数”。例如 A🙂 占 3 个 UTF-16 单元，结果却是 2；带组合符号的字形还可能由多个码点组成。 为什么不把频道名当参数传给 count？一旦页面可以选择频道，新增一个文件写入 handler 就等于无意中给所有页面扩了权。固定频道并不是为了少打一行代码，而是让主进程能逐个回答“谁能用它、传什么、得到什么”。 三、环境准备完成第 02 篇的最小项目，保留同一版 Electron。先在 draft-desk 执行 npm...</div></div></div></a><a class="pagination-related" href="/posts/20261211/" title="Electron 文件读写与本地数据存储"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-11</div><div class="info-item-2">Electron 文件读写与本地数据存储</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 06 篇。  一、背景介绍隐藏窗口只能保住内存里的文本。要让安装更新、退出重开之后还能继续写，先把目标定小：一个用户、一份草稿、手动保存。不要让页面传入文件路径，也别在应用安装目录旁边写 JSON。 二、技术原理假设文本框里是“周五交付安装包”，按保存后又补了“给测试组”。此时有三份可能不同的值：页面里的新文本、点击瞬间发给主进程的旧快照、磁盘上上一次成功写入的内容。如果收到旧请求的成功回调就显示“全部已保存”，用户可能放心退出，实际丢掉最后四个字。 本章使用一个很小的磁盘协议：&#123;&quot;schema&quot;:1,&quot;text&quot;:&quot;周五交付安装包&quot;&#125;。schema 是文件格式版本，不是应用的 1.0.0。路径由主进程根据 userData 决定，页面拿不到任意读写文件的方法。第一次启动时没有文件是正常状态；文件存在却不是合法 JSON，说明过去的内容可能还在，不能当作空文件继续写。 三、环境准备沿用第 04 篇的 draft-studio（Vue...</div></div></div></a><a class="pagination-related" href="/posts/20261207/" title="Electron 开发环境搭建与项目初始化"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-07</div><div class="info-item-2">Electron 开发环境搭建与项目初始化</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 02 篇。  一、背景介绍先别装 Vue。用三个文件开出一个窗口，才能把“Electron 没启动”和“前端没渲染”区分开。以下命令在一个新的应用目录执行，不是在博客仓库里执行。 二、技术原理npm start 找的是 scripts.start；electron . 找的是当前目录 package.json 中的 main。主进程脚本先运行，创建 BrowserWindow 之后才由 loadFile 加载 HTML。把 main 写成 index.html，就把运行 JavaScript 的入口和用来显示的文档调换了。 三、环境准备准备带图形界面的 Windows、macOS 或 Linux；本系列使用 Node.js 22.12+ 或 24 LTS 与 npm。下方用 --save-exact 固定实际安装的 Electron 版本，提交 lockfile。第 03 篇的 Windows 验证基线为 Electron 41.10.7。 12345mkdir draft-deskcd draft-desknpm init...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="gitalk-container"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Junly</div><div class="author-info-description">一个蹒跚学步的AI开发者</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">165</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">313</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/wujunbiao1002"><i class="fab fa-github"></i><span>GitHub</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">一个蹒跚学步的AI开发者</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%83%8C%E6%99%AF%E4%BB%8B%E7%BB%8D"><span class="toc-number">1.</span> <span class="toc-text">一、背景介绍</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%8A%80%E6%9C%AF%E5%8E%9F%E7%90%86"><span class="toc-number">2.</span> <span class="toc-text">二、技术原理</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E7%8E%AF%E5%A2%83%E5%87%86%E5%A4%87"><span class="toc-number">3.</span> <span class="toc-text">三、环境准备</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E9%A1%B9%E7%9B%AE%E7%BB%93%E6%9E%84"><span class="toc-number">4.</span> <span class="toc-text">四、项目结构</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%8A%9F%E8%83%BD%E5%AE%9E%E7%8E%B0"><span class="toc-number">5.</span> <span class="toc-text">五、功能实现</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BB%E8%BF%9B%E7%A8%8B%EF%BC%9A%E5%AE%8C%E6%95%B4%E6%9B%BF%E6%8D%A2-src-main-index-ts"><span class="toc-number">5.1.</span> <span class="toc-text">主进程：完整替换 src&#x2F;main&#x2F;index.ts</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#preload-%E4%B8%8E-Vue%EF%BC%9A%E6%8A%8A%E6%8E%A5%E5%8F%A3%E6%8E%A5%E5%88%B0%E7%9C%9F%E5%AE%9E%E6%8C%89%E9%92%AE"><span class="toc-number">5.2.</span> <span class="toc-text">preload 与 Vue：把接口接到真实按钮</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%BF%90%E8%A1%8C%E6%B5%8B%E8%AF%95"><span class="toc-number">6.</span> <span class="toc-text">六、运行测试</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-number">7.</span> <span class="toc-text">七、常见问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E6%80%BB%E7%BB%93"><span class="toc-number">8.</span> <span class="toc-text">八、总结</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261216/" title="桌面应用怎么选：Electron 的优缺点，以及它和 Tauri、Flutter、Qt 的区别">桌面应用怎么选：Electron 的优缺点，以及它和 Tauri、Flutter、Qt 的区别</a><time datetime="2026-12-16T02:00:00.000Z" title="发表于 2026-12-16 10:00:00">2026-12-16</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261215/" title="Electron 实战：开发跨平台 AI 桌面客户端">Electron 实战：开发跨平台 AI 桌面客户端</a><time datetime="2026-12-15T02:00:00.000Z" title="发表于 2026-12-15 10:00:00">2026-12-15</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261214/" title="Electron 性能优化、安全与内存管理">Electron 性能优化、安全与内存管理</a><time datetime="2026-12-14T02:00:00.000Z" title="发表于 2026-12-14 10:00:00">2026-12-14</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261213/" title="Electron 使用 electron-updater 实现自动更新">Electron 使用 electron-updater 实现自动更新</a><time datetime="2026-12-13T02:00:00.000Z" title="发表于 2026-12-13 10:00:00">2026-12-13</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261212/" title="Electron 使用 electron-builder 打包 EXE">Electron 使用 electron-builder 打包 EXE</a><time datetime="2026-12-12T02:00:00.000Z" title="发表于 2026-12-12 10:00:00">2026-12-12</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2019 - 2026 By Junly</div><div class="footer_custom_text">Hi, welcome to my <a href="https://junly.top/">blog</a>!</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const preMermaidEle = document.querySelectorAll('#article-container pre.mermaid')
+    const codeMermaidEle = document.querySelectorAll('#article-container pre > code.mermaid')
+    if (preMermaidEle.length === 0 && codeMermaidEle.length === 0) return
+
+    preMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.replaceWith(newEle)
+    })
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(function() {
+  const abcjsInit = function() {
+    const abcjsFn = function() {
+      setTimeout(function() {
+        const sheets = document.querySelectorAll(".abc-music-sheet")
+        for (let i = 0; i < sheets.length; i++) {
+          const ele = sheets[i]
+          if (ele.children.length > 0) continue
+
+          // Parse parameters from data-params attribute
+          let params = {}
+          const dp = ele.getAttribute("data-params")
+          if (dp) {
+            try {
+              params = JSON.parse(dp)
+            } catch (e) {
+              console.error("Failed to parse data-params:", e)
+            }
+          }
+
+          // Merge parsed parameters with the responsive option
+          // Ensures params content appears before responsive
+          const options = { ...params, responsive: "resize" }
+
+          // Render the music score using ABCJS.renderAbc
+          ABCJS.renderAbc(ele, ele.innerHTML, options)
+        }
+      }, 100)
+    }
+
+    if (typeof ABCJS === "object") {
+      abcjsFn()
+    } else {
+      btf.getScript("https://cdn.jsdelivr.net/npm/abcjs/dist/abcjs-basic-min.min.js").then(abcjsFn)
+    }
+  }
+
+  if (window.pjax) {
+    abcjsInit()
+  } else {
+    window.addEventListener("load", abcjsInit)
+  }
+
+  btf.addGlobalFn("encrypt", abcjsInit, "abcjs")
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const commentCount = n => {
+    const isCommentCount = document.querySelector('#post-meta .gitalk-comment-count')
+    if (isCommentCount) {
+      isCommentCount.textContent= n
+    }
+  }
+
+  const initGitalk = (el, path) => {
+    if (isShuoshuo) {
+      window.shuoshuoComment.destroyGitalk = () => {
+        if (el.children.length) {
+          el.innerHTML = ''
+          el.classList.add('no-comment')
+        }
+      }
+    }
+
+    const gitalk = new Gitalk({
+      clientID: 'Ov23lidcX9iD6jBEI5L7',
+      clientSecret: '016b550ae68c0cb214b229032d9c4525642ae8f4',
+      repo: 'wujunbiao1002.github.io',
+      owner: 'wujunbiao1002',
+      admin: ['wujunbiao1002'],
+      updateCountCallback: commentCount,
+      ...option,
+      id: isShuoshuo ? path : (option && option.id) || '26783750712806f1fff5417ccc486264'
+    })
+
+    gitalk.render('gitalk-container')
+  }
+
+  const loadGitalk = async(el, path) => {
+    if (typeof Gitalk === 'function') initGitalk(el, path)
+    else {
+      await btf.getCSS('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.css')
+      await btf.getScript('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.js')
+      initGitalk(el, path)
+    }
+  }
+
+  if (isShuoshuo) {
+    'Gitalk' === 'Gitalk'
+      ? window.shuoshuoComment = { loadComment: loadGitalk }
+      : window.loadOtherComment = loadGitalk
+    return
+  }
+
+  if ('Gitalk' === 'Gitalk' || !true) {
+    if (true) btf.loadComment(document.getElementById('gitalk-container'), loadGitalk)
+    else loadGitalk()
+  } else {
+    window.loadOtherComment = loadGitalk
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js"></script></div></div></body></html>

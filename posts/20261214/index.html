@@ -1,0 +1,387 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>Electron 性能优化、安全与内存管理 | Junly博客</title><meta name="author" content="Junly"><meta name="copyright" content="Junly"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="用进程采样、堆快照和订阅清理定位桌面端卡顿，并检查优化后的 IPC 边界。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Electron 性能优化、安全与内存管理">
+<meta property="og:url" content="https://junly.top/posts/20261214/index.html">
+<meta property="og:site_name" content="Junly博客">
+<meta property="og:description" content="用进程采样、堆快照和订阅清理定位桌面端卡顿，并检查优化后的 IPC 边界。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://junly.top/assets/images/profile-photo.jpg">
+<meta property="article:published_time" content="2026-12-14T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T09:22:05.369Z">
+<meta property="article:author" content="Junly">
+<meta property="article:tag" content="性能优化">
+<meta property="article:tag" content="安全">
+<meta property="article:tag" content="Electron">
+<meta property="article:tag" content="内存管理">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://junly.top/assets/images/profile-photo.jpg"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Electron 性能优化、安全与内存管理",
+  "url": "https://junly.top/posts/20261214/",
+  "image": "https://junly.top/assets/images/profile-photo.jpg",
+  "datePublished": "2026-12-14T02:00:00.000Z",
+  "dateModified": "2026-12-08T09:22:05.369Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Junly",
+      "url": "https://junly.top/"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/assets/images/profile-photo.jpg"><link rel="canonical" href="https://junly.top/posts/20261214/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":true,"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '天',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: {"limitCount":150,"languages":{"author":"作者: Junly","link":"链接: ","source":"来源: Junly博客","info":"著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。"}},
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"bottom-left"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: true,
+  percent: {
+    toc: true,
+    rightside: true,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'Electron 性能优化、安全与内存管理',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="baidu-site-verification" content="codeva-k0d9ZIw7DO" /><meta name="google-site-verification" content="9jnsxUENtiLH24T-HrkqgEhI0w4Q60Aiev---QPXpoA" /><meta name="msvalidate.01" content="DBE48F0A8E8F0237EFF7A607846D2413" /><link rel="stylesheet" href="/assets/css/movies.css?1"><link rel="stylesheet" href="/assets/css/home.css?28"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">165</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">313</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li><li><a class="site-page child" href="/electron/"><i class="fa-fw fas fa-desktop"></i><span> Electron</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Junly博客</span></a><a class="nav-page-title" href="/"><span class="site-name">Electron 性能优化、安全与内存管理</span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/%E9%A1%B9%E7%9B%AE/"><i class="fa-fw fas fa-code"></i><span> 项目</span></a></div><div class="menus_item"><a class="site-page" href="/interview/"><i class="fa-fw fas fa-clipboard-list"></i><span> 面试</span></a></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-layer-group"></i><span> 专项</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/langchain4j/"><i class="fa-fw fas fa-robot"></i><span> LangChain4j</span></a></li><li><a class="site-page child" href="/electron/"><i class="fa-fw fas fa-desktop"></i><span> Electron</span></a></li></ul></div><div class="menus_item"><span class="site-page group"><i class="fa-fw fas fa-list"></i><span> 检索</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></li><li><a class="site-page child" href="/charts/"><i class="fa-fw fas fa-chart-line"></i><span> 统计</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">Electron 性能优化、安全与内存管理</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-14T02:00:00.000Z" title="发表于 2026-12-14 10:00:00">2026-12-14</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-08T09:22:05.369Z" title="更新于 2026-12-08 17:22:05">2026-12-08</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%89%8D%E7%AB%AF/">前端</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">1.9k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>6分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><blockquote>
+<p>本文是 <a href="/electron/">Electron 桌面开发专项</a> 第 09 篇。</p>
+</blockquote>
+<h2 id="一、背景介绍"><a href="#一、背景介绍" class="headerlink" title="一、背景介绍"></a>一、背景介绍</h2><p>“开着草稿台占内存”不是一个能直接动手修的报告。点叉隐藏之后窗口还活着，内存不归零是设计结果。更有用的问题是：连续打开、销毁编辑器 20 次之后，还留着多少个窗口、监听器和草稿对象？</p>
+<h2 id="二、技术原理"><a href="#二、技术原理" class="headerlink" title="二、技术原理"></a>二、技术原理</h2><p>选择同一份草稿、同一个安装版本，只改一个动作。A 组隐藏再恢复主窗口 20 次，所有窗口数量应保持不变；B 组反复挂载、卸载一个订阅通知的组件 20 次，然后只发一次通知。A 测的是既有窗口复用，B 测的是监听器寿命。把这两组混在一起，工作集变大时就不知道该改哪儿。</p>
+<p>先写下会让你<strong>撤回</strong>“内存泄漏”判断的证据：每次通知都只执行一次回调；多轮操作后存活的组件数回到基线；工作集虽未立刻归零，但没有随轮数持续增长。反过来，如果只有一个窗口、一次点击却打印出 20 条相同通知，那是一条足够具体的线索，值得沿监听器去找引用链。</p>
+<h2 id="三、环境准备"><a href="#三、环境准备" class="headerlink" title="三、环境准备"></a>三、环境准备</h2><p>沿用第 04 篇的 <code>draft-studio</code>（Vue 3、TypeScript、electron-vite）。在应用根目录执行命令，不在 Hexo 博客目录操作。已有锁文件时用 <code>npm ci</code> 恢复对应依赖。</p>
+<p>准备一份固定长度的草稿和同一台测试机。测用户启动路径时先 <code>npm run build</code>、<code>npm start</code>；查组件引用链时再单开 DevTools，并记录采集条件，不混报两组数据。</p>
+<h2 id="四、项目结构"><a href="#四、项目结构" class="headerlink" title="四、项目结构"></a>四、项目结构</h2><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">src/</span><br><span class="line">├─ main/index.ts          # 进程指标、窗口导航策略</span><br><span class="line">├─ preload/index.ts       # onNotice 返回取消订阅函数</span><br><span class="line">└─ renderer/src/App.vue   # 读盘计时、组件卸载清理</span><br></pre></td></tr></table></figure>
+
+<h2 id="五、功能实现"><a href="#五、功能实现" class="headerlink" title="五、功能实现"></a>五、功能实现</h2><h3 id="记录进程和编辑器两个时间尺度"><a href="#记录进程和编辑器两个时间尺度" class="headerlink" title="记录进程和编辑器两个时间尺度"></a>记录进程和编辑器两个时间尺度</h3><p>在同一台机器、相同应用版本和同一份草稿上测。启动路径记三个点：主进程入口、<code>ready-to-show</code>、编辑器读完草稿并允许输入。窗口已画出来不等于文件已读完。冷启动和重复打开分组记录，别把 DevTools、热更新服务和正式构建混在一列数据里。</p>
+<p>主进程用下面的函数在固定动作前后取样，工作集单位是 KB。PID 用来区分渲染进程和主进程，不能用某个瞬时峰值断言泄漏。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">sample</span>(<span class="params"><span class="attr">label</span>: <span class="built_in">string</span></span>) &#123;</span><br><span class="line">  <span class="variable language_">console</span>.<span class="title function_">log</span>(label, <span class="string">&#x27;windows&#x27;</span>, <span class="title class_">BrowserWindow</span>.<span class="title function_">getAllWindows</span>().<span class="property">length</span>)</span><br><span class="line">  <span class="variable language_">console</span>.<span class="title function_">table</span>(app.<span class="title function_">getAppMetrics</span>().<span class="title function_">map</span>(<span class="function"><span class="params">p</span> =&gt;</span> (&#123;</span><br><span class="line">    <span class="attr">pid</span>: p.<span class="property">pid</span>, <span class="attr">type</span>: p.<span class="property">type</span>, <span class="attr">cpu</span>: p.<span class="property">cpu</span>.<span class="property">percentCPUUsage</span>,</span><br><span class="line">    <span class="attr">workingSetKB</span>: p.<span class="property">memory</span>.<span class="property">workingSetSize</span></span><br><span class="line">  &#125;)))</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h3 id="给“第一次能写字”打两个标记"><a href="#给“第一次能写字”打两个标记" class="headerlink" title="给“第一次能写字”打两个标记"></a>给“第一次能写字”打两个标记</h3><p>在第 06 篇 <code>App.vue</code> 原来的 <code>onMounted</code> 回调中，读盘前执行 <code>performance.mark(&#39;draft:read-start&#39;)</code>；成功设置 <code>loaded.value = true</code> 后，调用以下片段。需要从 Vue 导入 <code>nextTick</code>。在页面 DevTools 的 Performance 录制里找名为 <code>draft:restore</code> 的区间，不要把它叫成“总启动时间”。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">await</span> <span class="title function_">nextTick</span>() <span class="comment">// disabled 属性已经更新，但不等于屏幕已完成绘制</span></span><br><span class="line">performance.<span class="title function_">mark</span>(<span class="string">&#x27;draft:editable&#x27;</span>)</span><br><span class="line">performance.<span class="title function_">measure</span>(<span class="string">&#x27;draft:restore&#x27;</span>, <span class="string">&#x27;draft:read-start&#x27;</span>, <span class="string">&#x27;draft:editable&#x27;</span>)</span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">table</span>(performance.<span class="title function_">getEntriesByName</span>(<span class="string">&#x27;draft:restore&#x27;</span>).<span class="title function_">map</span>(<span class="function"><span class="params">e</span> =&gt;</span> (&#123; <span class="attr">ms</span>: e.<span class="property">duration</span> &#125;)))</span><br></pre></td></tr></table></figure>
+
+<p>这个区间包含 IPC、读盘、解析和 Vue 更新，不包含进程启动。想把读盘进一步拆开，就在主进程 handler 内测 <code>readFile</code> 和 <code>JSON.parse</code> 的局部耗时；不要直接拿主进程的时间原点减去渲染器的时间原点。记录多轮原值，再比较同条件下的中位数和慢的一轮，不能拿两张偶然的快照替代对照实验。</p>
+<h3 id="让订阅的寿命和组件一致"><a href="#让订阅的寿命和组件一致" class="headerlink" title="让订阅的寿命和组件一致"></a>让订阅的寿命和组件一致</h3><p>preload 订阅事件时包一层只传数据的函数，返回精确的取消订阅方法。不要把 Electron 的 event 对象交给页面，也不要为了清理一个组件而 <code>removeAllListeners()</code>，别的窗口可能还在用。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 加进 preload 的 desk 对象；主进程可发送 draft:notice 文本通知</span></span><br><span class="line"><span class="attr">onNotice</span>: <span class="function">(<span class="params"><span class="attr">fn</span>: (text: <span class="built_in">string</span>) =&gt; <span class="built_in">void</span></span>) =&gt;</span> &#123;</span><br><span class="line">  <span class="keyword">const</span> <span class="title function_">listener</span> = (<span class="params"><span class="attr">_</span>: <span class="title class_">Electron</span>.<span class="title class_">IpcRendererEvent</span>, <span class="attr">text</span>: <span class="built_in">string</span></span>) =&gt; <span class="title function_">fn</span>(text)</span><br><span class="line">  ipcRenderer.<span class="title function_">on</span>(<span class="string">&#x27;draft:notice&#x27;</span>, listener)</span><br><span class="line">  <span class="keyword">return</span> <span class="function">() =&gt;</span> &#123; ipcRenderer.<span class="title function_">removeListener</span>(<span class="string">&#x27;draft:notice&#x27;</span>, listener) &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>Vue 在 <code>onMounted</code> 拿到取消函数，在 <code>onUnmounted</code> 调它；定时器同样成对 <code>clearInterval</code>。用渲染器 Memory 面板对比销毁前后的堆快照，看是哪条引用链保住了组件，不要仅凭任务管理器的总内存下结论。隐藏不会触发卸载，需要暂停的轮询要另外监听可见性。</p>
+<p>例如把这段放进会被 <code>v-if</code> 挂载、卸载的测试组件；在主进程执行一次 <code>editor?.webContents.send(&#39;draft:notice&#39;, &#39;probe&#39;)</code>，比较实际回调次数。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; onMounted, onUnmounted &#125; <span class="keyword">from</span> <span class="string">&#x27;vue&#x27;</span></span><br><span class="line"><span class="keyword">let</span> <span class="attr">dispose</span>: (<span class="function">() =&gt;</span> <span class="built_in">void</span>) | <span class="literal">undefined</span></span><br><span class="line"><span class="title function_">onMounted</span>(<span class="function">() =&gt;</span> &#123; dispose = <span class="variable language_">window</span>.<span class="property">desk</span>.<span class="title function_">onNotice</span>(<span class="function"><span class="params">text</span> =&gt;</span> <span class="variable language_">console</span>.<span class="title function_">count</span>(text)) &#125;)</span><br><span class="line"><span class="title function_">onUnmounted</span>(<span class="function">() =&gt;</span> &#123; dispose?.() &#125;)</span><br></pre></td></tr></table></figure>
+
+<h3 id="在加载页面之前限制导航"><a href="#在加载页面之前限制导航" class="headerlink" title="在加载页面之前限制导航"></a>在加载页面之前限制导航</h3><p>草稿台不需要主动导航或创建新窗口。在 <code>loadFile</code> 或受控开发地址加载之前给编辑窗口设置如下策略；若未来需要文档外链，另建固定 HTTPS 白名单，不开放任意 URL。</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">mainWindow.<span class="property">webContents</span>.<span class="title function_">on</span>(<span class="string">&#x27;will-navigate&#x27;</span>, <span class="function"><span class="params">event</span> =&gt;</span> event.<span class="title function_">preventDefault</span>())</span><br><span class="line">mainWindow.<span class="property">webContents</span>.<span class="title function_">setWindowOpenHandler</span>(<span class="function">() =&gt;</span> (&#123; <span class="attr">action</span>: <span class="string">&#x27;deny&#x27;</span> &#125;))</span><br></pre></td></tr></table></figure>
+
+<h2 id="六、运行测试"><a href="#六、运行测试" class="headerlink" title="六、运行测试"></a>六、运行测试</h2><p><strong>运行方法</strong>：在 <code>createWindow()</code> 创建窗口后调用 <code>sample(&quot;editor-created&quot;)</code>，执行 <code>npm run dev</code>。隐藏、恢复后再采样；在 DevTools 的 Performance 面板找 <code>draft:restore</code>。</p>
+<p>预期：仅隐藏和恢复不会额外创建窗口；同一组件反复卸载、挂载后，单次 <code>probe</code> 不应触发多个回调。耗时和工作集必须从自己的机器采集，此处不填示例分数。</p>
+<p>检查安装版：页面没有 <code>require</code>；每个 IPC 都验证顶层窗口、页面和参数；页面脚本由本地文件加载，生产 CSP 不放行任意脚本；回答里的 HTML 以文本显示。让一段过长输入、一次普通外链点击和一次新窗口请求分别失败，并确认当前草稿不丢。优化目标是让编辑器更快，而不是拿掉沙箱让页面直接去读文件。</p>
+<h2 id="七、常见问题"><a href="#七、常见问题" class="headerlink" title="七、常见问题"></a>七、常见问题</h2><table>
+<thead>
+<tr>
+<th>看到的现象</th>
+<th>下一步查什么</th>
+<th>改完怎样复测</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动白屏久，主进程忙</td>
+<td>首屏前同步读大文件、一次性导入不必要模块</td>
+<td>延后非首屏工作，再比首次可输入时间</td>
+</tr>
+<tr>
+<td>输入时掉帧，渲染进程忙</td>
+<td>DevTools Performance 中的长任务、整列表反复渲染</td>
+<td>同一段长文本、相同操作下录两次轨迹</td>
+</tr>
+<tr>
+<td>重开设置页，通知越来越多</td>
+<td>组件卸载是否取消订阅，监听器是否重复注册</td>
+<td>重开 20 次后发一次通知，只应收到一次</td>
+</tr>
+</tbody></table>
+<h2 id="八、总结"><a href="#八、总结" class="headerlink" title="八、总结"></a>八、总结</h2><p>别写“优化后流畅了”。用下面这条记录替代：<strong>构建版本 &#x2F; 测试机 &#x2F; 草稿长度 &#x2F; 执行动作与轮数 &#x2F; 修改前后的窗口数、回调次数和恢复耗时</strong>。尚未测量的格子留空，不填估计值。如果移除一处重复订阅后，一条通知稳定对应一条日志，但启动时间没变，这是监听器修复成功，不是启动优化失败。</p>
+<p>第 10 篇会增加等待模型的长请求。沿用同样的判断方法：提问很慢时，先分清是主进程等待推理、渲染器不能输入，还是保存接口被意外阻塞。这三个现象需要三种修法。</p>
+<p>参考：<a target="_blank" rel="noopener" href="https://www.electronjs.org/docs/latest/tutorial/performance">Electron 性能指南</a>、<a target="_blank" rel="noopener" href="https://www.electronjs.org/docs/latest/tutorial/security">安全检查表</a>、<a target="_blank" rel="noopener" href="https://www.electronjs.org/docs/latest/api/app#appgetappmetrics">进程指标</a>。</p>
+<hr>
+<p>上一篇：<a href="/posts/20261213/">08｜Electron 使用 electron-updater 实现自动更新</a> · <a href="/electron/">专项目录</a> · 下一篇：<a href="/posts/20261215/">10｜Electron 实战：开发跨平台 AI 桌面客户端</a></p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://junly.top">Junly</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://junly.top/posts/20261214/">https://junly.top/posts/20261214/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://junly.top" target="_blank">Junly博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/">性能优化</a><a class="post-meta__tags" href="/tags/%E5%AE%89%E5%85%A8/">安全</a><a class="post-meta__tags" href="/tags/Electron/">Electron</a><a class="post-meta__tags" href="/tags/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/">内存管理</a></div><div class="post-share"><div class="social-share" data-image="/assets/images/profile-photo.jpg" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><div class="post-reward"><div class="reward-button"><i class="fas fa-qrcode"></i>赞助</div><div class="reward-main"><ul class="reward-all"><li class="reward-item"><a href="/assets/images/pay/wechat.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/wechat.jpg" alt="微信"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="/assets/images/pay/alipay.jpg" target="_blank"><img class="post-qr-code-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/pay/alipay.jpg" alt="支付宝"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/posts/20261213/" title="Electron 使用 electron-updater 实现自动更新"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">Electron 使用 electron-updater 实现自动更新</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 08 篇。  一、背景介绍下载一个新的 EXE 不是自动更新。已经装在用户电脑上的 旧版本 必须知道去哪里查、怎样判断新旧，以及何时可以安全退出。只在 1.0.1 里加更新代码，1.0.0 不会凭空学会检查更新。 二、技术原理旧客户端保存了测试频道地址；静态服务器提供清单和它指向的安装包；用户决定什么时候中断正在进行的编辑。下面沿用 1.0.0 → 1.0.1。验收材料不是新版界面的截图，而是：旧版发现新版本、包可下载、用户能延后、安装后仍能读回旧草稿。 sequenceDiagram     participant Old as 已安装的 1.0.0     participant Feed as 测试更新目录     participant User as 正在编辑的人     Old->>Feed: 读取 latest.yml     Feed-->>Old: 1.0.1 和产物信息     Old->>Feed: 下载并检查对应产物     Old-->>User: 已下载，是否重启     User-->>Old:...</div></div></div></a><a class="pagination-related" href="/posts/20261215/" title="Electron 实战：开发跨平台 AI 桌面客户端"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">Electron 实战：开发跨平台 AI 桌面客户端</div></div><div class="info-2"><div class="info-item-1"> 本文是 Electron 桌面开发专项 第 10 篇。  一、背景介绍给草稿台加一个“询问本机模型”按钮：用户写下一段文字，点击后看到回答。保存草稿不该依赖模型在线，提问也不该把磁盘上整份历史记录悄悄发过去。这个小客户端只发送当前输入，只做单轮问答，不运行模型生成的命令。 打开 draft-studio，确认 A🙂 能计数、点击保存后能跨重启读回，且安装版不依赖开发服务器。本篇只新增 chat:ask、一个按钮和回答区域。进程校验沿用第 04 篇，文件格式沿用第 06 篇；模型回答不写入 current.json。如果草稿本来就不能恢复，先修复它，再排查模型。 留一道贯穿整篇的验收题：输入“周五交付安装包。请改写为待办事项”，点击提问，然后把草稿末尾改为“给测试组”。预期回答针对点击时的旧快照，编辑框保留新增内容，保存按钮照常可用。这个场景比“模型说了你好”更能证明前面九篇拼成的是同一个应用。 二、技术原理保存调用 draft:save，提问调用 chat:ask。它们的错误、状态和返回值各自独立。渲染器只看两个窄接口，不知道磁盘路径和模型服务地址。 flowchart...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/posts/20200125/" title="Linux下MySQL安装配置指南：从基础到优化"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-01-25</div><div class="info-item-2">Linux下MySQL安装配置指南：从基础到优化</div></div><div class="info-2"><div class="info-item-1">前言MySQL是世界上最流行的开源关系型数据库管理系统之一，广泛应用于Web应用、企业级应用和云服务等场景。本文将详细介绍MySQL在Linux环境下的安装、配置和基本优化，帮助读者快速部署一个高性能、安全可靠的MySQL服务。 安装前准备在安装MySQL之前，我们需要了解不同的安装方式和版本选择，并做好相应的准备工作。 版本选择MySQL目前主要有以下几个常用版本：    版本 特点 适用场景    MySQL Community 开源免费，社区维护 个人项目、中小型网站   MySQL Enterprise 商业版，提供额外支持和工具 企业级应用   MySQL Cluster 高可用性集群版本 需要高可用的场景   MariaDB MySQL的开源分支，完全兼容 寻求更开放替代方案   本教程将以MySQL Community 8.0版本为例进行安装。 系统要求 Linux操作系统(CentOS 7&#x2F;8, Ubuntu 18.04&#x2F;20.04等) 至少1GB...</div></div></div></a><a class="pagination-related" href="/posts/20200305/" title="MySQL核心功能与技术特性：深入理解数据库引擎"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-03-05</div><div class="info-item-2">MySQL核心功能与技术特性：深入理解数据库引擎</div></div><div class="info-2"><div class="info-item-1">前言MySQL作为世界上最受欢迎的开源关系型数据库之一，凭借其强大的功能和灵活的架构在各类应用场景中广泛应用。从小型网站到大型企业级应用，MySQL都展现出卓越的性能和可靠性。要充分利用MySQL的强大功能，深入理解其核心技术特性至关重要。本文将深入探讨MySQL的存储引擎、事务处理、索引机制等核心功能，帮助开发者和数据库管理员更好地优化和管理MySQL数据库。 MySQL核心架构MySQL采用了客户端&#x2F;服务器架构，其核心架构可以分为以下几个主要组件： graph TD     A[客户端] --> B[连接池]     B --> C[查询缓存]     B --> D[解析器]     D --> E[优化器]     E --> F[执行器]     F --> G[存储引擎]     G -->...</div></div></div></a><a class="pagination-related" href="/posts/20200403/" title="MySQL性能优化与调优：提升数据库效率的完全指南"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-04-03</div><div class="info-item-2">MySQL性能优化与调优：提升数据库效率的完全指南</div></div><div class="info-2"><div class="info-item-1">前言在如今的高并发、大数据量应用环境下，数据库性能已成为系统整体表现的关键瓶颈之一。MySQL作为全球最流行的开源关系型数据库，广泛应用于各类互联网应用和企业系统中。然而，默认配置下的MySQL往往无法满足生产环境的性能需求，需要通过专业的性能优化与调优来充分发挥其潜力。本文将全面介绍MySQL性能优化的各个方面，从硬件选择、系统配置到SQL查询优化，帮助读者构建高效、稳定的MySQL数据库系统。 MySQL性能的关键影响因素影响MySQL性能的因素可以分为以下几个层面： graph TD     A[MySQL性能影响因素] --> B[硬件因素]     A --> C[系统配置]     A --> D[数据库设计]     A --> E[查询优化]     A --> F[业务应用层]          B --> B1[CPU]     B --> B2[内存]     B --> B3[磁盘I/O]     B --> B4[网络]          C --> C1[MySQL配置参数]     C --> C2[操作系统优化]          D -->...</div></div></div></a><a class="pagination-related" href="/posts/20201002/" title="Kafka性能优化与调优：提升吞吐量与可靠性的平衡"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2020-10-02</div><div class="info-item-2">Kafka性能优化与调优：提升吞吐量与可靠性的平衡</div></div><div class="info-2"><div class="info-item-1">前言随着大数据和实时处理需求的不断增长，Apache Kafka已成为许多企业处理高吞吐量数据流的核心基础设施。作为一个分布式流处理平台，Kafka的性能直接影响着整个数据管道的效率和可靠性。然而，默认配置下的Kafka往往无法满足高负载生产环境的性能需求，需要通过专业的调优来充分发挥其潜力。本文将全面介绍Kafka性能优化的各个方面，从硬件选择、集群配置到客户端优化，帮助读者在保证数据可靠性的同时，最大化Kafka的吞吐量和效率。 Kafka性能的关键影响因素影响Kafka性能的因素可以分为以下几个层面： graph TD     A[Kafka性能影响因素] --> B[硬件因素]     A --> C[集群配置]     A --> D[主题与分区设计]     A --> E[生产者优化]     A --> F[消费者优化]     A --> G[监控与维护]          B --> B1[磁盘I/O]     B --> B2[网络带宽]     B --> B3[内存]     B --> B4[CPU]          C -->...</div></div></div></a><a class="pagination-related" href="/posts/20210405/" title="Redis性能调优：内存与延迟的平衡之道"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2021-04-05</div><div class="info-item-2">Redis性能调优：内存与延迟的平衡之道</div></div><div class="info-2"><div class="info-item-1">前言Redis 作为高性能的内存数据库，以其卓越的速度和灵活的数据结构赢得了众多开发者的青睐。然而，随着业务规模的增长，Redis 实例可能面临性能瓶颈和内存压力。本文将深入探讨 Redis 性能调优的关键策略，帮助你在内存消耗与响应延迟之间找到最佳平衡点，打造高效稳定的 Redis 服务。 Redis 性能的关键因素内存管理与性能的关系Redis 作为内存数据库，其性能与内存管理息息相关。当内存使用接近上限时，Redis 的性能会显著下降，主要表现在以下几个方面：  内存碎片化：频繁的写入和删除操作会导致内存碎片 内存交换（Swap）：当物理内存不足时，操作系统将数据置换到磁盘，严重影响性能 内存淘汰策略：不同的淘汰策略对性能有不同影响  graph TD     A[Redis性能] --> B[内存管理]     A --> C[网络I/O]     A --> D[CPU利用率]     A --> E[持久化机制]     B --> F[内存碎片]     B --> G[内存淘汰策略]     B --> H[键空间设计]     E --> I[RDB持久化] ...</div></div></div></a><a class="pagination-related" href="/posts/20230225/" title="HBase性能调优实战：从配置到实践"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2023-02-25</div><div class="info-item-2">HBase性能调优实战：从配置到实践</div></div><div class="info-2"><div class="info-item-1">前言随着大数据应用的广泛落地，HBase作为一款分布式、可扩展的NoSQL数据库，在海量数据存储和实时查询场景中扮演着重要角色。然而，默认配置下的HBase往往难以满足生产环境的高性能需求。本文将深入探讨HBase性能优化的各个方面，从数据模型设计到系统配置调优，从客户端到服务端，全方位提升HBase集群的性能，帮助读者在实际应用中打造高效、稳定的HBase系统。 HBase性能优化策略行键设计优化行键(RowKey)设计是HBase性能优化的基础，其直接影响数据在集群中的分布和访问效率。 热点问题及解决方案graph LR     A[时间戳作前缀] -->|导致| B[Region热点]     C[散列前缀] -->|缓解| B     D[反转键值] -->|缓解| B     E[加盐设计] -->|缓解| B  在HBase中，当大量读写操作集中在特定Region时，就会产生”热点”问题。以下是几种常见的行键设计策略来避免热点： 1. 加盐策略（Salting）通过在行键前添加随机前缀（盐值），将数据分散到不同的Region： 12345// 原始行键String...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="gitalk-container"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="/assets/images/profile-photo.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Junly</div><div class="author-info-description">一个蹒跚学步的AI开发者</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">165</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">313</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">11</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/wujunbiao1002"><i class="fab fa-github"></i><span>GitHub</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">一个蹒跚学步的AI开发者</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%83%8C%E6%99%AF%E4%BB%8B%E7%BB%8D"><span class="toc-number">1.</span> <span class="toc-text">一、背景介绍</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%8A%80%E6%9C%AF%E5%8E%9F%E7%90%86"><span class="toc-number">2.</span> <span class="toc-text">二、技术原理</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E7%8E%AF%E5%A2%83%E5%87%86%E5%A4%87"><span class="toc-number">3.</span> <span class="toc-text">三、环境准备</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E9%A1%B9%E7%9B%AE%E7%BB%93%E6%9E%84"><span class="toc-number">4.</span> <span class="toc-text">四、项目结构</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%8A%9F%E8%83%BD%E5%AE%9E%E7%8E%B0"><span class="toc-number">5.</span> <span class="toc-text">五、功能实现</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%B0%E5%BD%95%E8%BF%9B%E7%A8%8B%E5%92%8C%E7%BC%96%E8%BE%91%E5%99%A8%E4%B8%A4%E4%B8%AA%E6%97%B6%E9%97%B4%E5%B0%BA%E5%BA%A6"><span class="toc-number">5.1.</span> <span class="toc-text">记录进程和编辑器两个时间尺度</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%BB%99%E2%80%9C%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%83%BD%E5%86%99%E5%AD%97%E2%80%9D%E6%89%93%E4%B8%A4%E4%B8%AA%E6%A0%87%E8%AE%B0"><span class="toc-number">5.2.</span> <span class="toc-text">给“第一次能写字”打两个标记</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%A9%E8%AE%A2%E9%98%85%E7%9A%84%E5%AF%BF%E5%91%BD%E5%92%8C%E7%BB%84%E4%BB%B6%E4%B8%80%E8%87%B4"><span class="toc-number">5.3.</span> <span class="toc-text">让订阅的寿命和组件一致</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9C%A8%E5%8A%A0%E8%BD%BD%E9%A1%B5%E9%9D%A2%E4%B9%8B%E5%89%8D%E9%99%90%E5%88%B6%E5%AF%BC%E8%88%AA"><span class="toc-number">5.4.</span> <span class="toc-text">在加载页面之前限制导航</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%BF%90%E8%A1%8C%E6%B5%8B%E8%AF%95"><span class="toc-number">6.</span> <span class="toc-text">六、运行测试</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-number">7.</span> <span class="toc-text">七、常见问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E6%80%BB%E7%BB%93"><span class="toc-number">8.</span> <span class="toc-text">八、总结</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261216/" title="桌面应用怎么选：Electron 的优缺点，以及它和 Tauri、Flutter、Qt 的区别">桌面应用怎么选：Electron 的优缺点，以及它和 Tauri、Flutter、Qt 的区别</a><time datetime="2026-12-16T02:00:00.000Z" title="发表于 2026-12-16 10:00:00">2026-12-16</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261215/" title="Electron 实战：开发跨平台 AI 桌面客户端">Electron 实战：开发跨平台 AI 桌面客户端</a><time datetime="2026-12-15T02:00:00.000Z" title="发表于 2026-12-15 10:00:00">2026-12-15</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261214/" title="Electron 性能优化、安全与内存管理">Electron 性能优化、安全与内存管理</a><time datetime="2026-12-14T02:00:00.000Z" title="发表于 2026-12-14 10:00:00">2026-12-14</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261213/" title="Electron 使用 electron-updater 实现自动更新">Electron 使用 electron-updater 实现自动更新</a><time datetime="2026-12-13T02:00:00.000Z" title="发表于 2026-12-13 10:00:00">2026-12-13</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/posts/20261212/" title="Electron 使用 electron-builder 打包 EXE">Electron 使用 electron-builder 打包 EXE</a><time datetime="2026-12-12T02:00:00.000Z" title="发表于 2026-12-12 10:00:00">2026-12-12</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2019 - 2026 By Junly</div><div class="footer_custom_text">Hi, welcome to my <a href="https://junly.top/">blog</a>!</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const preMermaidEle = document.querySelectorAll('#article-container pre.mermaid')
+    const codeMermaidEle = document.querySelectorAll('#article-container pre > code.mermaid')
+    if (preMermaidEle.length === 0 && codeMermaidEle.length === 0) return
+
+    preMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.replaceWith(newEle)
+    })
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(function() {
+  const abcjsInit = function() {
+    const abcjsFn = function() {
+      setTimeout(function() {
+        const sheets = document.querySelectorAll(".abc-music-sheet")
+        for (let i = 0; i < sheets.length; i++) {
+          const ele = sheets[i]
+          if (ele.children.length > 0) continue
+
+          // Parse parameters from data-params attribute
+          let params = {}
+          const dp = ele.getAttribute("data-params")
+          if (dp) {
+            try {
+              params = JSON.parse(dp)
+            } catch (e) {
+              console.error("Failed to parse data-params:", e)
+            }
+          }
+
+          // Merge parsed parameters with the responsive option
+          // Ensures params content appears before responsive
+          const options = { ...params, responsive: "resize" }
+
+          // Render the music score using ABCJS.renderAbc
+          ABCJS.renderAbc(ele, ele.innerHTML, options)
+        }
+      }, 100)
+    }
+
+    if (typeof ABCJS === "object") {
+      abcjsFn()
+    } else {
+      btf.getScript("https://cdn.jsdelivr.net/npm/abcjs/dist/abcjs-basic-min.min.js").then(abcjsFn)
+    }
+  }
+
+  if (window.pjax) {
+    abcjsInit()
+  } else {
+    window.addEventListener("load", abcjsInit)
+  }
+
+  btf.addGlobalFn("encrypt", abcjsInit, "abcjs")
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const commentCount = n => {
+    const isCommentCount = document.querySelector('#post-meta .gitalk-comment-count')
+    if (isCommentCount) {
+      isCommentCount.textContent= n
+    }
+  }
+
+  const initGitalk = (el, path) => {
+    if (isShuoshuo) {
+      window.shuoshuoComment.destroyGitalk = () => {
+        if (el.children.length) {
+          el.innerHTML = ''
+          el.classList.add('no-comment')
+        }
+      }
+    }
+
+    const gitalk = new Gitalk({
+      clientID: 'Ov23lidcX9iD6jBEI5L7',
+      clientSecret: '016b550ae68c0cb214b229032d9c4525642ae8f4',
+      repo: 'wujunbiao1002.github.io',
+      owner: 'wujunbiao1002',
+      admin: ['wujunbiao1002'],
+      updateCountCallback: commentCount,
+      ...option,
+      id: isShuoshuo ? path : (option && option.id) || 'faa5d6ec5e463fef203f1f6b7136b9ab'
+    })
+
+    gitalk.render('gitalk-container')
+  }
+
+  const loadGitalk = async(el, path) => {
+    if (typeof Gitalk === 'function') initGitalk(el, path)
+    else {
+      await btf.getCSS('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.css')
+      await btf.getScript('https://cdn.jsdelivr.net/npm/gitalk/dist/gitalk.min.js')
+      initGitalk(el, path)
+    }
+  }
+
+  if (isShuoshuo) {
+    'Gitalk' === 'Gitalk'
+      ? window.shuoshuoComment = { loadComment: loadGitalk }
+      : window.loadOtherComment = loadGitalk
+    return
+  }
+
+  if ('Gitalk' === 'Gitalk' || !true) {
+    if (true) btf.loadComment(document.getElementById('gitalk-container'), loadGitalk)
+    else loadGitalk()
+  } else {
+    window.loadOtherComment = loadGitalk
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js"></script></div></div></body></html>
