@@ -1,7 +1,6 @@
 .author-content-item.single.like-movie {
     height: 19rem;
-    background: url(/img/cover/movies_cover.png) no-repeat top;
-    background-size: cover;
+    background: #1c1c1c;
     color: #c2c2c2;
     overflow: hidden;
     border-radius: 12px;
@@ -101,10 +100,6 @@
     height: 100% !important;
   } 
   
-  .hexo-douban-tabs {
-    display: none;
-  } 
-  
   .hexo-douban-title a {
     border-bottom: 0px !important;
     color: #363636 !important;
@@ -156,6 +151,3 @@
   .hexo-douban-picture a img {
     border-radius: 8px !important;
   }
-  
-  
-  

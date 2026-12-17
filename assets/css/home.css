@@ -1316,10 +1316,6 @@ body[data-theme='dark'] #page-header.full_page.fixed #nav .site-name {
     padding: 0 10px;
   }
 
-  #page-header.full_page .home-hero-action:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-
   #page-header.full_page .home-solar-system {
     top: 32%;
     left: 15%;
